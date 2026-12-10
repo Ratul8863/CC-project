@@ -1,39 +1,36 @@
 export function AboutPage() {
   return (
-    <div className="h-full overflow-auto p-6 max-w-3xl mx-auto space-y-4 text-sm leading-relaxed">
-      <h1 className="text-xl font-semibold">About the Compiler</h1>
-      <p>
-        C Minor Compiler Studio is an optional visualization layer around a student-owned C Minor compiler for a university
-        Compiler Construction course. The academic deliverable remains the independent <code>cminorcc</code> CLI.
-      </p>
-      <section className="space-y-2">
-        <h2 className="font-semibold">Pipeline</h2>
-        <pre className="border border-line bg-surface p-3 text-xs font-mono overflow-auto">{`Source → Flex → Bison/AST → Semantics → Student TAC IR → LLVM IR → llc → .s → gcc → ELF`}</pre>
-      </section>
-      <section className="space-y-2">
-        <h2 className="font-semibold">Roles</h2>
-        <ul className="list-disc pl-5 space-y-1">
-          <li>Flex / Bison — canonical Linux frontend</li>
-          <li>Student TAC — course IR, independent of LLVM</li>
-          <li>LLVM llc — assembly backend only</li>
-          <li>GCC — assembles/links generated assembly (never compiles .cm as C)</li>
-          <li>React + Express — presentation and job orchestration only</li>
-        </ul>
-      </section>
-      <section className="space-y-2">
-        <h2 className="font-semibold">Academic integrity</h2>
-        <p>
-          AI assistance used during development is disclosed in <code>docs/ai_assistance_disclosure.md</code>. Students must be
-          able to explain every compiler stage.
+    <div className="h-full overflow-auto p-4 sm:p-8">
+      <div className="max-w-3xl mx-auto space-y-5 text-sm leading-relaxed rounded-[var(--radius)] border border-line bg-surface p-5 sm:p-8 shadow-lift">
+        <div>
+          <div className="text-[10px] uppercase tracking-[0.16em] text-accent font-semibold mb-2">Project</div>
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">About the Compiler</h1>
+        </div>
+        <p className="text-muted">
+          C Minor Compiler Studio is an optional visualization layer around a student-owned C Minor compiler. The academic
+          deliverable remains the independent <code className="font-mono text-xs text-ink">cminorcc</code> CLI.
         </p>
-      </section>
-      <section className="space-y-2">
-        <h2 className="font-semibold">Security boundary</h2>
-        <p>
-          This Studio is for <strong>trusted local demonstration</strong> on localhost. It is not a public sandbox. Docker alone
-          is not sufficient isolation for untrusted internet users.
-        </p>
-      </section>
+        <section className="space-y-2">
+          <h2 className="font-semibold text-base">Pipeline</h2>
+          <pre className="border border-line bg-[var(--surface-2)] rounded-xl p-4 text-xs font-mono overflow-auto">{`Source → Flex → Bison/AST → Semantics → Student TAC → LLVM IR → llc → .s → gcc → ELF`}</pre>
+        </section>
+        <section className="space-y-2">
+          <h2 className="font-semibold text-base">Roles</h2>
+          <ul className="list-disc pl-5 space-y-1 text-muted">
+            <li>Flex / Bison — canonical Linux frontend</li>
+            <li>Student TAC — course IR, independent of LLVM</li>
+            <li>LLVM llc — assembly backend only</li>
+            <li>GCC — assembles/links generated assembly (never compiles .cm as C)</li>
+            <li>React + Express — presentation and job orchestration only</li>
+          </ul>
+        </section>
+        <section className="space-y-2">
+          <h2 className="font-semibold text-base">Security</h2>
+          <p className="text-muted">
+            Trusted local demonstration on localhost. Docker alone is not a complete public sandbox.
+          </p>
+        </section>
+      </div>
     </div>
   );
 }

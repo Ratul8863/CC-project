@@ -1,7 +1,7 @@
 .PHONY: all build clean test demo verify studio-install studio-test studio-up studio-down web-docs
 
 all build:
-	$(MAKE) -C compiler build
+	$(MAKE) -C compiler all
 
 clean:
 	$(MAKE) -C compiler clean

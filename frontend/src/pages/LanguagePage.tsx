@@ -1,40 +1,46 @@
 export function LanguagePage() {
   return (
-    <div className="h-full overflow-auto p-6 max-w-3xl mx-auto space-y-4 text-sm leading-relaxed">
-      <h1 className="text-xl font-semibold">C Minor Language Reference</h1>
-      <p className="text-muted">
-        Authoritative definition: <code>C_Minor_Compiler_SRS_v1_0.pdf</code>. This page summarizes the supported subset for the Studio UI.
-      </p>
-      <section className="space-y-2">
-        <h2 className="font-semibold">Supported</h2>
-        <ul className="list-disc pl-5 space-y-1">
-          <li>Types: <code>int</code>, <code>void</code> (return only)</li>
-          <li>Control: <code>if</code>/<code>else</code>, <code>while</code>, <code>for</code>, <code>break</code>, <code>continue</code>, <code>return</code></li>
-          <li>Operators: arithmetic, relational, logical <code>&&</code>/<code>||</code>/<code>!</code>, assignment</li>
-          <li>Functions with 0–6 <code>int</code> parameters; recursion</li>
-          <li>Nested scopes and shadowing</li>
-        </ul>
-      </section>
-      <section className="space-y-2">
-        <h2 className="font-semibold">Not supported</h2>
-        <ul className="list-disc pl-5 space-y-1">
-          <li>Preprocessor, line splicing, digraphs</li>
-          <li>Pointers, arrays, structs, floats, chars, strings as first-class values</li>
-          <li><code>++</code>/<code>--</code>, bitwise operators, ternary</li>
-          <li><code>printf</code>/<code>scanf</code> and the C standard library</li>
-        </ul>
-      </section>
-      <section className="space-y-2">
-        <h2 className="font-semibold">Diagnostics</h2>
-        <p>
-          Categories include lexical, syntax, name, type, call, return, control-flow, unsupported-feature, resource-limit, command, and IO errors.
-          Messages come from the C compiler stderr, not from the web layer.
-        </p>
-      </section>
-      <section className="space-y-2">
-        <h2 className="font-semibold">Resource limits</h2>
-        <p>32 KiB source, 4000 tokens, 16 nest depth, 6 params, 64 locals/block, 2048 chars/line (see <code>--capabilities</code>).</p>
-      </section>
+    <div className="h-full overflow-auto p-4 sm:p-8">
+      <div className="max-w-3xl mx-auto space-y-5 text-sm leading-relaxed rounded-[var(--radius)] border border-line bg-surface p-5 sm:p-8 shadow-lift">
+        <div>
+          <div className="text-[10px] uppercase tracking-[0.16em] text-accent font-semibold mb-2">Reference</div>
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">C Minor Language</h1>
+          <p className="text-muted mt-2">
+            Authoritative definition: <code className="font-mono text-xs">C_Minor_Compiler_SRS_v1_0.pdf</code>
+          </p>
+        </div>
+        <section className="space-y-2">
+          <h2 className="font-semibold text-base">Supported</h2>
+          <ul className="list-disc pl-5 space-y-1 text-muted">
+            <li>
+              Types: <code className="text-ink font-mono text-xs">int</code>,{' '}
+              <code className="text-ink font-mono text-xs">void</code> (return only)
+            </li>
+            <li>
+              Control: <code className="text-ink font-mono text-xs">if/else</code>, loops,{' '}
+              <code className="text-ink font-mono text-xs">break/continue/return</code>
+            </li>
+            <li>Arithmetic, relational, logical operators, assignment</li>
+            <li>Functions with 0–6 int parameters; recursion; nested scopes</li>
+          </ul>
+        </section>
+        <section className="space-y-2">
+          <h2 className="font-semibold text-base">Not supported</h2>
+          <ul className="list-disc pl-5 space-y-1 text-muted">
+            <li>Preprocessor, pointers, arrays, floats, strings as values</li>
+            <li>
+              <code className="text-ink font-mono text-xs">++</code>, bitwise ops, ternary,{' '}
+              <code className="text-ink font-mono text-xs">printf/scanf</code>
+            </li>
+          </ul>
+        </section>
+        <section className="space-y-2">
+          <h2 className="font-semibold text-base">Limits</h2>
+          <p className="text-muted">
+            32 KiB source · 4000 tokens · 16 nest · 6 params · 64 locals/block · 2048 chars/line
+          </p>
+        </section>
+      </div>
     </div>
   );
 }

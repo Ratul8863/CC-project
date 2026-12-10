@@ -13,8 +13,15 @@ export default {
         accent: 'var(--accent)',
       },
       fontFamily: {
-        sans: ['Inter', 'Segoe UI', 'system-ui', 'sans-serif'],
-        mono: ['JetBrains Mono', 'Consolas', 'ui-monospace', 'monospace'],
+        sans: ['"IBM Plex Sans"', 'Segoe UI', 'system-ui', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'Consolas', 'ui-monospace', 'monospace'],
+      },
+      boxShadow: {
+        panel: 'var(--shadow)',
+        lift: 'var(--shadow-lift)',
+      },
+      transitionTimingFunction: {
+        soft: 'cubic-bezier(0.22, 1, 0.36, 1)',
       },
     },
   },

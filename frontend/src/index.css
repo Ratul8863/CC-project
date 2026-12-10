@@ -3,29 +3,54 @@
 @tailwind utilities;
 
 :root {
-  --bg: #f8fafc;
-  --surface: #ffffff;
-  --text: #0f172a;
-  --muted: #64748b;
-  --border: #e2e8f0;
-  --accent: #2563eb;
-  --editor: #ffffff;
-  --ok: #15803d;
-  --err: #b91c1c;
-  --warn: #b45309;
+  --bg: #e8eef5;
+  --bg-grid: rgba(15, 23, 42, 0.035);
+  --surface: #f8fafc;
+  --surface-2: #eef3f8;
+  --surface-3: #e2e9f1;
+  --text: #0b1524;
+  --muted: #5b6b7f;
+  --border: #c9d4e2;
+  --border-strong: #a8b8cc;
+  --accent: #0e6e8c;
+  --accent-2: #1286aa;
+  --accent-soft: rgba(14, 110, 140, 0.12);
+  --editor: #fbfdff;
+  --ok: #0f7a45;
+  --ok-soft: rgba(15, 122, 69, 0.12);
+  --err: #b42318;
+  --err-soft: rgba(180, 35, 24, 0.1);
+  --warn: #9a6700;
+  --warn-soft: rgba(154, 103, 0, 0.12);
+  --shadow: 0 0 0 1px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-lift: 0 0 0 1px rgba(15, 23, 42, 0.05), 0 10px 30px rgba(15, 23, 42, 0.08);
+  --header-h: 3.5rem;
+  --radius: 10px;
+  --mono: 'JetBrains Mono', Consolas, ui-monospace, monospace;
 }
 
 .dark {
-  --bg: #0f172a;
-  --surface: #111827;
-  --text: #f1f5f9;
-  --muted: #94a3b8;
-  --border: #253247;
-  --accent: #60a5fa;
-  --editor: #0b1220;
-  --ok: #4ade80;
-  --err: #f87171;
-  --warn: #fbbf24;
+  --bg: #070b12;
+  --bg-grid: rgba(148, 163, 184, 0.045);
+  --surface: #0e1520;
+  --surface-2: #121a27;
+  --surface-3: #182233;
+  --text: #e8eef7;
+  --muted: #8b9bb0;
+  --border: #1e2a3b;
+  --border-strong: #2b3b52;
+  --accent: #3db4d4;
+  --accent-2: #5ec8e3;
+  --accent-soft: rgba(61, 180, 212, 0.14);
+  --editor: #0a1018;
+  --ok: #3dd68c;
+  --ok-soft: rgba(61, 214, 140, 0.12);
+  --err: #ff7b72;
+  --err-soft: rgba(255, 123, 114, 0.12);
+  --warn: #e3b341;
+  --warn-soft: rgba(227, 179, 65, 0.14);
+  --shadow: 0 0 0 1px rgba(255, 255, 255, 0.03), 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-lift: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 16px 40px rgba(0, 0, 0, 0.45);
 }
 
 html,
@@ -36,20 +61,232 @@ body,
 
 body {
   margin: 0;
-  font-family: Inter, Segoe UI, system-ui, sans-serif;
-  background: var(--bg);
+  font-family: 'IBM Plex Sans', Segoe UI, system-ui, sans-serif;
   color: var(--text);
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(var(--bg-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--bg-grid) 1px, transparent 1px),
+    radial-gradient(900px 420px at 0% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 60%),
+    radial-gradient(700px 380px at 100% 0%, color-mix(in srgb, var(--ok) 10%, transparent), transparent 55%);
+  background-size:
+    28px 28px,
+    28px 28px,
+    auto,
+    auto;
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 * {
   box-sizing: border-box;
 }
 
+::selection {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
+::-webkit-scrollbar-track {
+  background: transparent;
+}
 ::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--muted) 45%, transparent);
-  border-radius: 0;
+  background: color-mix(in srgb, var(--muted) 35%, transparent);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--muted) 55%, transparent);
+  background-clip: padding-box;
+}
+
+@layer components {
+  .studio-shell {
+    @apply h-full flex flex-col min-h-0;
+  }
+
+  .glass-header {
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(14px) saturate(1.2);
+  }
+
+  .brand-mark {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.65rem;
+    display: grid;
+    place-items: center;
+    background:
+      linear-gradient(145deg, color-mix(in srgb, var(--accent) 22%, var(--surface)), var(--surface-2));
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+    color: var(--accent);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+
+  .toolbar-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    border: 1px solid var(--border);
+    padding: 0.4rem 0.7rem;
+    font-size: 0.75rem;
+    font-weight: 550;
+    letter-spacing: 0.01em;
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 0.55rem;
+    transition:
+      background 160ms ease,
+      border-color 160ms ease,
+      transform 160ms ease,
+      box-shadow 160ms ease;
+  }
+  .toolbar-btn:hover:not(:disabled) {
+    background: var(--surface-2);
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow);
+  }
+  .toolbar-btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  .toolbar-btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+  .toolbar-btn-primary {
+    background: linear-gradient(180deg, var(--accent-2), var(--accent));
+    border-color: transparent;
+    color: #fff;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.15) inset, 0 6px 16px color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+  .toolbar-btn-primary:hover:not(:disabled) {
+    filter: brightness(1.05);
+    background: linear-gradient(180deg, var(--accent-2), var(--accent));
+  }
+  .toolbar-btn-run {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--ok) 85%, white), var(--ok));
+    border-color: transparent;
+    color: #fff;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.12) inset, 0 6px 16px color-mix(in srgb, var(--ok) 25%, transparent);
+  }
+  .toolbar-btn-run:hover:not(:disabled) {
+    filter: brightness(1.05);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--ok) 85%, white), var(--ok));
+  }
+
+  .workspace-frame {
+    @apply flex-1 min-h-0 p-2 sm:p-3;
+  }
+  .workspace-grid {
+    @apply h-full min-h-0 grid gap-2 sm:gap-3;
+    grid-template-columns: 1fr;
+  }
+  @media (min-width: 1024px) {
+    .workspace-grid {
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    }
+  }
+
+  .ide-panel {
+    @apply min-h-0 flex flex-col overflow-hidden;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-lift);
+  }
+
+  .ide-panel-head {
+    @apply px-3 py-2 flex items-center justify-between gap-2 shrink-0;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, var(--surface-2), var(--surface));
+  }
+
+  .tab-chip {
+    white-space: nowrap;
+    padding: 0.35rem 0.7rem;
+    font-size: 0.72rem;
+    font-weight: 550;
+    color: var(--muted);
+    border-radius: 999px;
+    border: 1px solid transparent;
+    transition: all 150ms ease;
+  }
+  .tab-chip:hover {
+    color: var(--text);
+    background: var(--surface-2);
+  }
+  .tab-chip-active {
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+
+  .stage-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    white-space: nowrap;
+    padding: 0.3rem 0.65rem;
+    font-size: 0.68rem;
+    font-weight: 550;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    transition: all 150ms ease;
+  }
+  .stage-chip:hover {
+    border-color: var(--border-strong);
+    transform: translateY(-1px);
+  }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    border-radius: 999px;
+    padding: 0.28rem 0.65rem;
+    border: 1px solid var(--border);
+    font-size: 0.7rem;
+    font-weight: 550;
+  }
+
+  .empty-state {
+    @apply h-full grid place-items-center p-8 text-center;
+    color: var(--muted);
+  }
+  .empty-state-card {
+    max-width: 18rem;
+    padding: 1.25rem;
+    border-radius: 0.9rem;
+    border: 1px dashed var(--border-strong);
+    background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+  }
+
+  .select-field {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    border-radius: 0.55rem;
+    padding: 0.4rem 0.65rem;
+    font-size: 0.75rem;
+    color: var(--text);
+  }
+
+  .footer-bar {
+    @apply shrink-0 flex items-center gap-2 sm:gap-4 overflow-hidden;
+    height: 2rem;
+    padding: 0 0.75rem;
+    border-top: 1px solid var(--border);
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--muted);
+  }
 }

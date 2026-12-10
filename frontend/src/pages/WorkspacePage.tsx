@@ -10,6 +10,9 @@ import {
   Square,
   CheckCircle2,
   Hammer,
+  Code2,
+  PanelsTopLeft,
+  Sparkles,
 } from 'lucide-react';
 import { api } from '../services/api';
 import type { CompileResult } from '../types/compiler';
@@ -22,6 +25,7 @@ import { IrViewer } from '../features/ir/IrViewer';
 import { CfgViewer } from '../features/cfg/CfgViewer';
 import { CodeArtifactViewer } from '../features/ir/CodeArtifactViewer';
 import { DiagnosticsPanel } from '../features/diagnostics/DiagnosticsPanel';
+import { SplitPane } from '../components/SplitPane';
 import { useTheme } from '../hooks/useTheme';
 
 const DRAFT_KEY = 'cminor-studio-draft';
@@ -43,6 +47,7 @@ int main(void) {
 `;
 
 type Tab = 'tokens' | 'ast' | 'symbols' | 'ir' | 'cfg' | 'llvm' | 'asm' | 'exec';
+type MobilePane = 'editor' | 'output';
 
 export function WorkspacePage() {
   const { theme } = useTheme();
@@ -50,11 +55,12 @@ export function WorkspacePage() {
   const [filename, setFilename] = useState('untitled.cm');
   const [tab, setTab] = useState<Tab>('tokens');
   const [result, setResult] = useState<CompileResult | null>(null);
-  const [resultHash, setResultHash] = useState<string | null>(null);
   const [busy, setBusy] = useState<'check' | 'analyze' | 'compile' | 'run' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const [reveal, setReveal] = useState<{ line: number; column: number } | null>(null);
+  const [mobilePane, setMobilePane] = useState<MobilePane>('editor');
+  const [diagOpen, setDiagOpen] = useState(true);
   const abortRef = useRef<AbortController | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -65,13 +71,13 @@ export function WorkspacePage() {
     localStorage.setItem(DRAFT_KEY, source);
   }, [source]);
 
-  const lastSourceRef = useRef(source);
   const [compiledSource, setCompiledSource] = useState<string | null>(null);
   const isStale = Boolean(result && compiledSource !== null && compiledSource !== source);
 
   const navigate = (line: number, column: number) => {
     setReveal({ line, column });
     setCursor({ line, column });
+    setMobilePane('editor');
   };
 
   const runAction = async (kind: 'check' | 'analyze' | 'compile' | 'run') => {
@@ -85,10 +91,11 @@ export function WorkspacePage() {
       const res = await fn(source, ac.signal);
       if (!res.result) throw new Error('Missing result');
       setResult(res.result);
-      setResultHash(res.result.sourceHash);
       setCompiledSource(source);
-      lastSourceRef.current = source;
-      if (kind === 'analyze' || kind === 'compile' || kind === 'run') setTab('tokens');
+      if (kind === 'analyze' || kind === 'compile' || kind === 'run') {
+        setTab('tokens');
+        setMobilePane('output');
+      }
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
       setError((e as Error).message || 'Request failed');
@@ -116,197 +123,354 @@ export function WorkspacePage() {
   };
 
   const capsFields = (capsQ.data as { capabilities?: { fields?: Record<string, string> } })?.capabilities?.fields;
+  const tabs = [
+    ['tokens', 'Tokens'],
+    ['ast', 'AST'],
+    ['symbols', 'Symbols'],
+    ['ir', 'Student IR'],
+    ['cfg', 'CFG'],
+    ['llvm', 'LLVM IR'],
+    ['asm', 'Assembly'],
+    ['exec', 'Execution'],
+  ] as const;
+
+  const editorPanel = (
+    <section className="ide-panel h-full">
+      <div className="ide-panel-head">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="w-2 h-2 rounded-full bg-accent shrink-0" />
+          <span className="text-xs font-semibold truncate">{filename}</span>
+        </div>
+        <span className="text-[10px] uppercase tracking-[0.14em] text-muted font-semibold">Source</span>
+      </div>
+      <div className="flex-1 min-h-0 bg-[var(--editor)]">
+        <SourceEditor
+          value={source}
+          onChange={setSource}
+          diagnostics={isStale ? [] : result?.diagnostics || []}
+          theme={theme}
+          reveal={reveal}
+        />
+      </div>
+    </section>
+  );
+
+  const outputPanel = (
+    <section className="ide-panel h-full">
+      <div className="ide-panel-head !py-1.5">
+        <div className="flex gap-1 overflow-x-auto w-full pr-1">
+          {tabs.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              className={`tab-chip ${tab === id ? 'tab-chip-active' : ''}`}
+              onClick={() => setTab(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="flex-1 min-h-0 bg-[var(--surface-2)]">
+        {tab === 'tokens' && (
+          <TokenViewer tokens={isStale ? [] : result?.tokens || []} onNavigate={navigate} />
+        )}
+        {tab === 'ast' && <AstViewer ast={isStale ? null : result?.ast || null} onNavigate={navigate} />}
+        {tab === 'symbols' && (
+          <SymbolViewer symbols={isStale ? [] : result?.symbols || []} onNavigate={navigate} />
+        )}
+        {tab === 'ir' && <IrViewer studentIr={isStale ? null : result?.studentIr || null} />}
+        {tab === 'cfg' && <CfgViewer cfg={isStale ? [] : result?.cfg || []} />}
+        {tab === 'llvm' && (
+          <CodeArtifactViewer title="LLVM IR" code={isStale ? null : result?.llvmIr} filename="output.ll" />
+        )}
+        {tab === 'asm' && (
+          <CodeArtifactViewer
+            title="x86-64 Assembly"
+            code={isStale ? null : result?.assembly}
+            filename="output.s"
+          />
+        )}
+        {tab === 'exec' && (
+          <div className="p-4 sm:p-5 space-y-3">
+            <div className="grid grid-cols-2 gap-2.5">
+              {[
+                ['Status', result?.status || '—'],
+                ['Object', result?.stages.object?.status || '—'],
+                ['Executable', result?.stages.executable?.status || '—'],
+                ['Run', result?.stages.run?.status || '—'],
+                ['Compiler exit', String(result?.compilerExit ?? '—')],
+                ['Runtime exit', String(result?.runtimeExit ?? '—')],
+              ].map(([k, v]) => (
+                <div key={k} className="rounded-xl border border-line bg-surface p-3 shadow-panel">
+                  <div className="text-[10px] uppercase tracking-[0.12em] text-muted font-semibold">{k}</div>
+                  <div className="font-mono text-sm mt-1.5">{v}</div>
+                </div>
+              ))}
+            </div>
+            <p className="text-muted text-xs leading-relaxed">
+              Compiler success is independent of program exit status. C Minor has no I/O builtins.
+            </p>
+          </div>
+        )}
+      </div>
+    </section>
+  );
 
   return (
     <div className="h-full flex flex-col min-h-0">
-      <div className="border-b border-line bg-surface px-2 py-1.5 flex flex-wrap gap-1 items-center text-xs">
-        <button type="button" className="toolbar-btn" onClick={() => { setSource(DEFAULT_SOURCE); setFilename('untitled.cm'); setResult(null); }}>
-          <FilePlus size={14} /> New
-        </button>
-        <button type="button" className="toolbar-btn" onClick={() => fileRef.current?.click()}>
-          <FolderOpen size={14} /> Open
-        </button>
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".cm,.c,text/plain"
-          className="hidden"
-          onChange={(e) => e.target.files?.[0] && onOpenFile(e.target.files[0])}
-        />
-        <button type="button" className="toolbar-btn" onClick={downloadSource}>
-          <Save size={14} /> Save
-        </button>
-        <select
-          className="border border-line bg-canvas px-2 py-1 max-w-[220px]"
-          defaultValue=""
-          onChange={async (e) => {
-            const id = e.target.value;
-            if (!id) return;
-            const ex = await api.example(id);
-            setSource(ex.example.source);
-            setFilename(`${id}.cm`);
-            setResult(null);
-            setCompiledSource(null);
-            e.target.value = '';
-          }}
-        >
-          <option value="">Load example…</option>
-          {(examplesQ.data?.examples || []).filter((x) => x.available).map((ex) => (
-            <option key={ex.id} value={ex.id}>
-              {ex.title}
-            </option>
-          ))}
-        </select>
-        <div className="w-px h-5 bg-line mx-1" />
-        <button type="button" className="toolbar-btn" disabled={!!busy} onClick={() => runAction('check')}>
-          <CheckCircle2 size={14} /> Check
-        </button>
-        <button type="button" className="toolbar-btn" disabled={!!busy} onClick={() => runAction('analyze')}>
-          <RefreshCw size={14} /> Analyze
-        </button>
-        <button type="button" className="toolbar-btn" disabled={!!busy} onClick={() => runAction('compile')}>
-          <Hammer size={14} /> Compile
-        </button>
-        <button type="button" className="toolbar-btn" disabled={!!busy} onClick={() => runAction('run')}>
-          <Play size={14} /> Run
-        </button>
-        <button
-          type="button"
-          className="toolbar-btn"
-          disabled={!busy}
-          onClick={() => abortRef.current?.abort()}
-        >
-          <Square size={14} /> Stop
-        </button>
-        <button
-          type="button"
-          className="toolbar-btn"
-          disabled={!result?.jobId}
-          onClick={() => {
-            if (!result) return;
-            for (const t of ['assembly', 'llvm_ir', 'source'] as const) {
-              window.open(api.artifactUrl(result.jobId, t), '_blank');
-            }
-          }}
-        >
-          <Download size={14} /> Artifacts
-        </button>
-        {busy && <span className="text-muted ml-2">{busy}…</span>}
-        {isStale && <span className="text-[color:var(--warn)] ml-2">Results stale — source changed</span>}
-        {error && <span className="text-[color:var(--err)] ml-2">{error}</span>}
-      </div>
-
-      <PipelineBar
-        stages={result?.stages}
-        onSelect={(t) => {
-          if (t === 'source') return;
-          setTab(t as Tab);
-        }}
-      />
-
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-2">
-        <section className="min-h-[280px] border-b lg:border-b-0 lg:border-r border-line flex flex-col">
-          <div className="px-3 py-1 border-b border-line text-xs text-muted flex justify-between bg-surface">
-            <span>{filename}</span>
-            <span>C Minor</span>
-          </div>
-          <div className="flex-1 min-h-0">
-            <SourceEditor
-              value={source}
-              onChange={(v) => setSource(v)}
-              diagnostics={isStale ? [] : result?.diagnostics || []}
-              theme={theme}
-              reveal={reveal}
+      <div className="px-2 sm:px-3 pt-2 sm:pt-3">
+        <div className="rounded-[var(--radius)] border border-line bg-surface/95 shadow-panel p-2 sm:p-2.5 space-y-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              className="toolbar-btn"
+              onClick={() => {
+                setSource(DEFAULT_SOURCE);
+                setFilename('untitled.cm');
+                setResult(null);
+              }}
+            >
+              <FilePlus size={14} />
+              <span className="hidden sm:inline">New</span>
+            </button>
+            <button type="button" className="toolbar-btn" onClick={() => fileRef.current?.click()}>
+              <FolderOpen size={14} />
+              <span className="hidden sm:inline">Open</span>
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".cm,.c,text/plain"
+              className="hidden"
+              onChange={(e) => e.target.files?.[0] && onOpenFile(e.target.files[0])}
             />
-          </div>
-        </section>
+            <button type="button" className="toolbar-btn" onClick={downloadSource}>
+              <Save size={14} />
+              <span className="hidden sm:inline">Save</span>
+            </button>
+            <select
+              className="select-field max-w-[10rem] sm:max-w-[15rem]"
+              defaultValue=""
+              onChange={async (e) => {
+                const id = e.target.value;
+                if (!id) return;
+                const ex = await api.example(id);
+                setSource(ex.example.source);
+                setFilename(`${id}.cm`);
+                setResult(null);
+                setCompiledSource(null);
+                e.target.value = '';
+              }}
+            >
+              <option value="">Load example…</option>
+              {(examplesQ.data?.examples || [])
+                .filter((x) => x.available)
+                .map((ex) => (
+                  <option key={ex.id} value={ex.id}>
+                    {ex.title}
+                  </option>
+                ))}
+            </select>
 
-        <section className="min-h-[280px] flex flex-col min-h-0">
-          <div className="flex gap-1 px-2 py-1 border-b border-line bg-surface text-xs overflow-x-auto">
-            {(
-              [
-                ['tokens', 'Tokens'],
-                ['ast', 'AST'],
-                ['symbols', 'Symbols'],
-                ['ir', 'Student IR'],
-                ['cfg', 'CFG'],
-                ['llvm', 'LLVM IR'],
-                ['asm', 'Assembly'],
-                ['exec', 'Execution'],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                className={`px-2 py-1 border ${tab === id ? 'border-accent text-accent' : 'border-transparent text-muted'}`}
-                onClick={() => setTab(id)}
-              >
-                {label}
-              </button>
-            ))}
+            <div className="hidden sm:block w-px h-5 bg-line mx-1" />
+
+            <button type="button" className="toolbar-btn" disabled={!!busy} onClick={() => runAction('check')}>
+              <CheckCircle2 size={14} />
+              <span className="hidden sm:inline">Check</span>
+            </button>
+            <button
+              type="button"
+              className="toolbar-btn toolbar-btn-primary"
+              disabled={!!busy}
+              onClick={() => runAction('analyze')}
+            >
+              <RefreshCw size={14} className={busy === 'analyze' ? 'animate-spin' : ''} />
+              Analyze
+            </button>
+            <button type="button" className="toolbar-btn" disabled={!!busy} onClick={() => runAction('compile')}>
+              <Hammer size={14} />
+              <span className="hidden sm:inline">Compile</span>
+            </button>
+            <button type="button" className="toolbar-btn toolbar-btn-run" disabled={!!busy} onClick={() => runAction('run')}>
+              <Play size={14} />
+              Run
+            </button>
+            <button type="button" className="toolbar-btn" disabled={!busy} onClick={() => abortRef.current?.abort()}>
+              <Square size={14} />
+              <span className="hidden md:inline">Stop</span>
+            </button>
+            <button
+              type="button"
+              className="toolbar-btn"
+              disabled={!result?.jobId}
+              onClick={() => {
+                if (!result) return;
+                for (const t of ['assembly', 'llvm_ir', 'source'] as const) {
+                  window.open(api.artifactUrl(result.jobId, t), '_blank');
+                }
+              }}
+            >
+              <Download size={14} />
+              <span className="hidden md:inline">Artifacts</span>
+            </button>
+
+            <div className="ml-auto flex items-center gap-2 text-[11px]">
+              {busy && (
+                <span className="status-pill bg-[var(--accent-soft)] text-accent border-transparent capitalize">
+                  <Sparkles size={12} />
+                  {busy}
+                </span>
+              )}
+              {isStale && (
+                <span className="status-pill bg-[var(--warn-soft)] text-[color:var(--warn)] border-transparent">
+                  Stale results
+                </span>
+              )}
+              {error && (
+                <span className="status-pill bg-[var(--err-soft)] text-[color:var(--err)] border-transparent max-w-[14rem] truncate">
+                  {error}
+                </span>
+              )}
+            </div>
           </div>
-          <div className="flex-1 min-h-0 bg-canvas">
-            {tab === 'tokens' && (
-              <TokenViewer tokens={isStale ? [] : result?.tokens || []} onNavigate={navigate} />
-            )}
-            {tab === 'ast' && <AstViewer ast={isStale ? null : result?.ast || null} onNavigate={navigate} />}
-            {tab === 'symbols' && (
-              <SymbolViewer symbols={isStale ? [] : result?.symbols || []} onNavigate={navigate} />
-            )}
-            {tab === 'ir' && <IrViewer studentIr={isStale ? null : result?.studentIr || null} />}
-            {tab === 'cfg' && <CfgViewer cfg={isStale ? [] : result?.cfg || []} />}
-            {tab === 'llvm' && (
-              <CodeArtifactViewer title="LLVM IR" code={isStale ? null : result?.llvmIr} filename="output.ll" />
-            )}
-            {tab === 'asm' && (
-              <CodeArtifactViewer title="x86-64 Assembly" code={isStale ? null : result?.assembly} filename="output.s" />
-            )}
-            {tab === 'exec' && (
-              <div className="p-4 text-sm space-y-2">
-                <div>Compilation status: {result?.status || '—'}</div>
-                <div>Object: {result?.stages.object?.status || '—'}</div>
-                <div>Executable: {result?.stages.executable?.status || '—'}</div>
-                <div>Run: {result?.stages.run?.status || '—'}</div>
-                <div>Runtime exit: {result?.runtimeExit ?? '—'}</div>
-                <p className="text-muted text-xs">
-                  Compiler success is independent of the program exit status. C Minor has no I/O builtins.
-                </p>
-              </div>
-            )}
+
+          <div className="flex lg:hidden gap-1 p-1 rounded-xl bg-[var(--surface-2)] border border-line">
+            <button
+              type="button"
+              className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 text-xs rounded-lg transition ${
+                mobilePane === 'editor' ? 'bg-surface text-ink shadow-panel font-semibold' : 'text-muted'
+              }`}
+              onClick={() => setMobilePane('editor')}
+            >
+              <Code2 size={14} /> Editor
+            </button>
+            <button
+              type="button"
+              className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 text-xs rounded-lg transition ${
+                mobilePane === 'output' ? 'bg-surface text-ink shadow-panel font-semibold' : 'text-muted'
+              }`}
+              onClick={() => setMobilePane('output')}
+            >
+              <PanelsTopLeft size={14} /> Output
+            </button>
           </div>
-        </section>
+        </div>
       </div>
 
-      <div className="h-40 border-t border-line shrink-0">
-        <DiagnosticsPanel
-          diagnostics={isStale ? [] : result?.diagnostics || []}
-          result={isStale ? null : result}
-          onNavigate={navigate}
+      <div className="pt-2">
+        <PipelineBar
+          stages={result?.stages}
+          onSelect={(t) => {
+            if (t === 'source') {
+              setMobilePane('editor');
+              return;
+            }
+            setTab(t as Tab);
+            setMobilePane('output');
+          }}
         />
       </div>
 
-      <footer className="h-7 border-t border-line bg-surface px-3 text-[11px] text-muted flex items-center gap-4 shrink-0">
-        <span>language: C Minor</span>
-        <span>backend: {capsFields?.backends || result?.backend || 'llvm'}</span>
-        <span>target: {capsFields?.target || result?.target || 'x86_64-pc-linux-gnu'}</span>
+      <div className="flex-1 min-h-0 px-2 sm:px-3 pb-2 pt-1">
+        {diagOpen ? (
+          <SplitPane
+            orientation="vertical"
+            initial={74}
+            min={45}
+            max={92}
+            storageKey="cminor-split-main-diag"
+          >
+            {[
+              <div key="main" className="h-full min-h-0">
+                {/* Desktop: drag left/right */}
+                <div className="hidden lg:block h-full min-h-0">
+                  <SplitPane
+                    orientation="horizontal"
+                    initial={52}
+                    min={22}
+                    max={78}
+                    storageKey="cminor-split-editor-output"
+                  >
+                    {[editorPanel, outputPanel]}
+                  </SplitPane>
+                </div>
+                {/* Mobile: one pane at a time */}
+                <div className="lg:hidden h-full min-h-0">
+                  {mobilePane === 'editor' ? editorPanel : outputPanel}
+                </div>
+              </div>,
+              <div key="diag" className="ide-panel h-full !shadow-panel">
+                <button
+                  type="button"
+                  className="w-full h-10 px-3 flex items-center justify-between text-xs hover:bg-[var(--surface-2)] transition shrink-0"
+                  onClick={() => setDiagOpen(false)}
+                >
+                  <span className="text-muted">
+                    <span className="text-ink font-semibold">Diagnostics</span>
+                    <span className="mx-2 text-line">·</span>
+                    {(isStale ? [] : result?.diagnostics || []).length}
+                    {result ? ` · exit ${result.compilerExit ?? '—'} / runtime ${result.runtimeExit ?? '—'}` : ''}
+                  </span>
+                  <span className="text-[10px] uppercase tracking-wider text-muted">Hide</span>
+                </button>
+                <div className="flex-1 min-h-0 border-t border-line">
+                  <DiagnosticsPanel
+                    diagnostics={isStale ? [] : result?.diagnostics || []}
+                    result={isStale ? null : result}
+                    onNavigate={navigate}
+                  />
+                </div>
+              </div>,
+            ]}
+          </SplitPane>
+        ) : (
+          <div className="h-full min-h-0 flex flex-col gap-2">
+            <div className="flex-1 min-h-0">
+              <div className="hidden lg:block h-full min-h-0">
+                <SplitPane
+                  orientation="horizontal"
+                  initial={52}
+                  min={22}
+                  max={78}
+                  storageKey="cminor-split-editor-output"
+                >
+                  {[editorPanel, outputPanel]}
+                </SplitPane>
+              </div>
+              <div className="lg:hidden h-full min-h-0">
+                {mobilePane === 'editor' ? editorPanel : outputPanel}
+              </div>
+            </div>
+            <button
+              type="button"
+              className="ide-panel !shadow-panel h-10 px-3 flex items-center justify-between text-xs shrink-0"
+              onClick={() => setDiagOpen(true)}
+            >
+              <span className="text-muted">
+                <span className="text-ink font-semibold">Diagnostics</span>
+                <span className="mx-2">·</span>
+                {(isStale ? [] : result?.diagnostics || []).length}
+              </span>
+              <span className="text-[10px] uppercase tracking-wider text-muted">Show</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      <footer className="footer-bar">
+        <span className="text-accent font-semibold">C Minor</span>
+        <span className="hidden sm:inline">backend {capsFields?.backends || result?.backend || 'llvm'}</span>
+        <span className="hidden md:inline truncate">
+          {capsFields?.target || result?.target || 'x86_64-pc-linux-gnu'}
+        </span>
         <span>
           Ln {cursor.line}, Col {cursor.column}
         </span>
-        <span className="ml-auto">job: {result?.jobId ? result.jobId.slice(0, 8) : '—'} {busy || result?.status || 'idle'}</span>
+        <span className="ml-auto truncate">
+          {result?.jobId ? result.jobId.slice(0, 8) : '—'} · {busy || result?.status || 'idle'}
+        </span>
       </footer>
-
-      <style>{`
-        .toolbar-btn {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.35rem;
-          border: 1px solid var(--border);
-          padding: 0.25rem 0.5rem;
-          background: var(--canvas);
-        }
-        .toolbar-btn:disabled { opacity: 0.5; }
-        .toolbar-btn:hover:not(:disabled) { background: var(--surface); }
-      `}</style>
     </div>
   );
 }
