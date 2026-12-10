@@ -1,0 +1,8 @@
+void bump(int x) {
+    return;
+}
+
+int main(void) {
+    bump(1);
+    return 0;
+}

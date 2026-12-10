@@ -90,6 +90,29 @@ int source_load(SourceFile *out, const char *path, DiagnosticBag *bag) {
   }
 
   buffer[length] = '\0';
+
+  /* Enforce max source line length (SRS CM-NFR). */
+  {
+    size_t col = 0;
+    int line = 1;
+    for (size_t i = 0; i < length; i++) {
+      if (buffer[i] == '\n') {
+        col = 0;
+        line++;
+      } else {
+        col++;
+        if (col > (size_t)CMINOR_MAX_LINE_CHARS) {
+          free(buffer);
+          if (bag) {
+            diag_error(bag, DIAG_LIMIT_ERROR, "source line exceeds 2048 characters", path, line, 1);
+          }
+          source_free(out);
+          return -1;
+        }
+      }
+    }
+  }
+
   out->path = xstrdup(path);
   out->buffer = buffer;
   out->length = length;

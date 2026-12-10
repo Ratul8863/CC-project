@@ -60,23 +60,36 @@ static void gs_appendf(GrowStr *gs, const char *fmt, ...) {
   free(heap);
 }
 
-static const char *mangle_local(const char *name) {
-  static char buf[128];
+static void mangle_into(char *buf, size_t cap, const char *name) {
   size_t j = 0;
-  for (size_t i = 0; name[i] && j + 1 < sizeof(buf); i++) {
-    buf[j++] = name[i] == '.' ? '_' : name[i];
+  if (!name || cap == 0) {
+    if (cap) {
+      buf[0] = '\0';
+    }
+    return;
+  }
+  for (size_t i = 0; name[i] && j + 1 < cap; i++) {
+    char c = name[i];
+    buf[j++] = (c == '.' || c == '-' || c == ' ') ? '_' : c;
   }
   buf[j] = '\0';
-  return buf;
 }
 
 static void val_str(char *out, size_t cap, const IRValue *v) {
+  char mangled[128];
   if (v->kind == IR_VAL_CONST) {
     snprintf(out, cap, "%d", v->as.constant);
   } else if (v->kind == IR_VAL_TEMP) {
-    snprintf(out, cap, "%%%s", v->as.name);
+    /* Function parameters are named arg0..argN in student IR / LLVM formals. */
+    if (v->as.name && strncmp(v->as.name, "arg", 3) == 0) {
+      snprintf(out, cap, "%%%s", v->as.name);
+    } else {
+      mangle_into(mangled, sizeof(mangled), v->as.name);
+      snprintf(out, cap, "%%t_%s", mangled);
+    }
   } else if (v->kind == IR_VAL_LOCAL) {
-    snprintf(out, cap, "%%%s", mangle_local(v->as.name));
+    mangle_into(mangled, sizeof(mangled), v->as.name);
+    snprintf(out, cap, "%%loc_%s", mangled);
   } else {
     snprintf(out, cap, "0");
   }
@@ -110,44 +123,63 @@ static void lower_function(GrowStr *gs, const IRFunction *fn, const IRModule *mo
 
   static const char *cmp_ops[] = {"slt", "sle", "sgt", "sge", "eq", "ne"};
   static const char *bin_ops[] = {"add", "sub", "mul", "sdiv", "srem"};
+  int cmp_uid = 0;
+  int br_uid = 0;
 
   for (size_t b = 0; b < fn->block_count; b++) {
     const IRBlock *block = &fn->blocks[b];
-    gs_appendf(gs, "%s:\n", block->label);
+    {
+      char lab[128];
+      mangle_into(lab, sizeof(lab), block->label);
+      gs_appendf(gs, "%s:\n", lab);
+    }
 
-    int branch_hint = 0;
     for (size_t i = 0; i < block->instr_count; i++) {
       const IRInstr *ins = &block->instrs[i];
       char vbuf[64];
       char vbuf2[64];
 
       switch (ins->kind) {
-      case IR_INSTR_ALLOC:
-        gs_appendf(gs, "  %%%s = alloca i32, align 4\n", mangle_local(ins->as.alloca.local_name));
+      case IR_INSTR_ALLOC: {
+        char loc[128];
+        mangle_into(loc, sizeof(loc), ins->as.alloca.local_name);
+        gs_appendf(gs, "  %%loc_%s = alloca i32, align 4\n", loc);
         break;
-      case IR_INSTR_STORE:
+      }
+      case IR_INSTR_STORE: {
+        char loc[128];
         val_str(vbuf, sizeof(vbuf), &ins->as.store.value);
-        gs_appendf(gs, "  store i32 %s, ptr %%%s, align 4\n", vbuf,
-                   mangle_local(ins->as.store.dest_local));
+        mangle_into(loc, sizeof(loc), ins->as.store.dest_local);
+        gs_appendf(gs, "  store i32 %s, ptr %%loc_%s, align 4\n", vbuf, loc);
         break;
-      case IR_INSTR_LOAD:
-        gs_appendf(gs, "  %%%s = load i32, ptr %%%s, align 4\n", ins->as.load.dest_temp,
-                   mangle_local(ins->as.load.src_local));
+      }
+      case IR_INSTR_LOAD: {
+        char dest[128];
+        char loc[128];
+        mangle_into(dest, sizeof(dest), ins->as.load.dest_temp);
+        mangle_into(loc, sizeof(loc), ins->as.load.src_local);
+        gs_appendf(gs, "  %%t_%s = load i32, ptr %%loc_%s, align 4\n", dest, loc);
         break;
-      case IR_INSTR_UNARY:
+      }
+      case IR_INSTR_UNARY: {
+        char dest[128];
+        mangle_into(dest, sizeof(dest), ins->as.unary.dest_temp);
         val_str(vbuf, sizeof(vbuf), &ins->as.unary.operand);
         if (strcmp(ins->as.unary.op, "pos") == 0) {
-          gs_appendf(gs, "  %%%s = add i32 %s, 0\n", ins->as.unary.dest_temp, vbuf);
+          gs_appendf(gs, "  %%t_%s = add i32 %s, 0\n", dest, vbuf);
         } else if (strcmp(ins->as.unary.op, "neg") == 0) {
-          gs_appendf(gs, "  %%%s = sub i32 0, %s\n", ins->as.unary.dest_temp, vbuf);
+          gs_appendf(gs, "  %%t_%s = sub i32 0, %s\n", dest, vbuf);
         } else {
-          gs_appendf(gs, "  %%%s.cmp = icmp eq i32 %s, 0\n", ins->as.unary.dest_temp, vbuf);
-          gs_appendf(gs, "  %%%s = zext i1 %%%s.cmp to i32\n", ins->as.unary.dest_temp,
-                     ins->as.unary.dest_temp);
+          int id = cmp_uid++;
+          gs_appendf(gs, "  %%cmp%d = icmp eq i32 %s, 0\n", id, vbuf);
+          gs_appendf(gs, "  %%t_%s = zext i1 %%cmp%d to i32\n", dest, id);
         }
         break;
+      }
       case IR_INSTR_BINOP: {
         bool is_cmp = false;
+        char dest[128];
+        mangle_into(dest, sizeof(dest), ins->as.binop.dest_temp);
         for (size_t c = 0; c < sizeof(cmp_ops) / sizeof(cmp_ops[0]); c++) {
           if (strcmp(ins->as.binop.op, cmp_ops[c]) == 0) {
             is_cmp = true;
@@ -157,13 +189,11 @@ static void lower_function(GrowStr *gs, const IRFunction *fn, const IRModule *mo
         val_str(vbuf, sizeof(vbuf), &ins->as.binop.left);
         val_str(vbuf2, sizeof(vbuf2), &ins->as.binop.right);
         if (is_cmp) {
-          gs_appendf(gs, "  %%%s.cmp = icmp %s i32 %s, %s\n", ins->as.binop.dest_temp,
-                     ins->as.binop.op, vbuf, vbuf2);
-          gs_appendf(gs, "  %%%s = zext i1 %%%s.cmp to i32\n", ins->as.binop.dest_temp,
-                     ins->as.binop.dest_temp);
+          int id = cmp_uid++;
+          gs_appendf(gs, "  %%cmp%d = icmp %s i32 %s, %s\n", id, ins->as.binop.op, vbuf, vbuf2);
+          gs_appendf(gs, "  %%t_%s = zext i1 %%cmp%d to i32\n", dest, id);
         } else {
-          gs_appendf(gs, "  %%%s = %s i32 %s, %s\n", ins->as.binop.dest_temp, ins->as.binop.op,
-                     vbuf, vbuf2);
+          gs_appendf(gs, "  %%t_%s = %s i32 %s, %s\n", dest, ins->as.binop.op, vbuf, vbuf2);
         }
         (void)bin_ops;
         break;
@@ -183,21 +213,31 @@ static void lower_function(GrowStr *gs, const IRFunction *fn, const IRModule *mo
         if (strcmp(cret, "void") == 0) {
           gs_appendf(gs, "  call void @%s(%s)\n", ins->as.call.func_name, args.data ? args.data : "");
         } else {
-          gs_appendf(gs, "  %%%s = call i32 @%s(%s)\n", ins->as.call.dest_temp,
-                     ins->as.call.func_name, args.data ? args.data : "");
+          char dest[128];
+          mangle_into(dest, sizeof(dest), ins->as.call.dest_temp);
+          gs_appendf(gs, "  %%t_%s = call i32 @%s(%s)\n", dest, ins->as.call.func_name,
+                     args.data ? args.data : "");
         }
         free(args.data);
         break;
       }
-      case IR_INSTR_JMP:
-        gs_appendf(gs, "  br label %%%s\n", ins->as.jump.target_label);
+      case IR_INSTR_JMP: {
+        char lab[128];
+        mangle_into(lab, sizeof(lab), ins->as.jump.target_label);
+        gs_appendf(gs, "  br label %%%s\n", lab);
         break;
-      case IR_INSTR_BR:
+      }
+      case IR_INSTR_BR: {
+        char then_l[128];
+        char else_l[128];
+        mangle_into(then_l, sizeof(then_l), ins->as.branch.then_label);
+        mangle_into(else_l, sizeof(else_l), ins->as.branch.else_label);
         val_str(vbuf, sizeof(vbuf), &ins->as.branch.cond);
-        gs_appendf(gs, "  %%c%d_%s = icmp ne i32 %s, 0\n", branch_hint++, block->label, vbuf);
-        gs_appendf(gs, "  br i1 %%c%d_%s, label %%%s, label %%%s\n", branch_hint - 1, block->label,
-                   ins->as.branch.then_label, ins->as.branch.else_label);
+        int id = br_uid++;
+        gs_appendf(gs, "  %%brcond%d = icmp ne i32 %s, 0\n", id, vbuf);
+        gs_appendf(gs, "  br i1 %%brcond%d, label %%%s, label %%%s\n", id, then_l, else_l);
         break;
+      }
       case IR_INSTR_RET:
         if (!ins->as.ret.has_value) {
           gs_append(gs, "  ret void\n");

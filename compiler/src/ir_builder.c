@@ -230,6 +230,9 @@ static IRValue gen_short_circuit(IRBuilder *b, Expr *expr, bool is_and) {
   char *rhs_l = new_label(b, "sc.rhs");
   char *join_l = new_label(b, "sc.join");
   const char *res = new_local(b, "sc");
+  /* Allocate the short-circuit result slot before branching. */
+  IRInstr *al = emit(b, IR_INSTR_ALLOC);
+  al->as.alloca.local_name = xstrdup(res);
 
   IRValue left = gen_expr(b, expr->as.binary.left);
 
@@ -251,7 +254,7 @@ static IRValue gen_short_circuit(IRBuilder *b, Expr *expr, bool is_and) {
     IRValue right = gen_expr(b, expr->as.binary.right);
     char *t = new_temp(b);
     IRInstr *cmp = emit(b, IR_INSTR_BINOP);
-    cmp->as.binop.dest_temp = t;
+    cmp->as.binop.dest_temp = xstrdup(t);
     cmp->as.binop.op = xstrdup("ne");
     cmp->as.binop.left = ir_val_clone(&right);
     cmp->as.binop.right = ir_val_const(0);
@@ -281,7 +284,7 @@ static IRValue gen_short_circuit(IRBuilder *b, Expr *expr, bool is_and) {
     IRValue right = gen_expr(b, expr->as.binary.right);
     char *t = new_temp(b);
     IRInstr *cmp = emit(b, IR_INSTR_BINOP);
-    cmp->as.binop.dest_temp = t;
+    cmp->as.binop.dest_temp = xstrdup(t);
     cmp->as.binop.op = xstrdup("ne");
     cmp->as.binop.left = ir_val_clone(&right);
     cmp->as.binop.right = ir_val_const(0);
@@ -304,7 +307,9 @@ static IRValue gen_short_circuit(IRBuilder *b, Expr *expr, bool is_and) {
 
   free(rhs_l);
   free(join_l);
-  return ir_val_temp(out);
+  IRValue result = ir_val_temp(out);
+  free(out);
+  return result;
 }
 
 static IRValue gen_expr(IRBuilder *b, Expr *expr) {

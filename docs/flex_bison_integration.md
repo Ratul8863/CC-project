@@ -1,31 +1,31 @@
 # Flex / Bison integration
 
-## Canonical Linux build (`USE_FLEX_BISON=1`, default on Linux)
+## Canonical Linux build (`USE_FLEX_BISON=1`)
 
 | Component | Artifact | Role |
 |-----------|----------|------|
-| Scanner | `src/lexer.l` → `generated/lex.yy.c` | GNU Flex tokenizes source for `yyparse` |
-| Parser | `src/parser.y` → `generated/parser.tab.c` | GNU Bison builds AST via semantic actions |
+| Scanner | `src/lexer.l` → `generated/lex.yy.c` | Tokenizes for `yyparse` **and** `--dump-tokens` |
+| Token dump | `src/flex_tokenize.c` | Calls `yylex` loop; maps Bison codes → `TokenKind` |
+| Parser | `src/parser.y` → `generated/parser.tab.c` | AST via semantic actions |
 | Glue | `src/parse_fb.c` | `parse_file()` → `yy_scan_bytes` + `yyparse` |
-| Switch | `-DCMINOR_USE_FLEX_BISON=1` | `parser_rd.c` routes `parse_file` to Flex/Bison |
 
-Student-authored: Flex rules/actions, Bison grammar, AST construction in `%{ %}` / actions.
+Do **not** keep a second language definition for dumps on Linux.
 
-## Handwritten fallback (`USE_FLEX_BISON=0`, Windows MinGW default)
+## Handwritten fallback (`USE_FLEX_BISON=0`, Windows MinGW)
 
 | Component | File |
 |-----------|------|
-| Lexer | `lexer_support.c` |
-| Parser | `parser_rd.c` (`parse_tokens` / `parse_file`) |
+| Lexer | `lexer_support.c` (`lexer_handwritten_tokenize`) |
+| Parser | `parser_rd.c` |
 | Stubs | `parser_bison_stubs.c` |
 
-`--dump-tokens` always uses the handwritten lexer for a stable dump path on all hosts. Parse/compile on Linux uses Flex+Bison.
-
-## Verify Flex/Bison is linked
+## Verify
 
 ```bash
 make -C compiler USE_FLEX_BISON=1
-nm cminorcc | grep yyparse
-# Expect strong T yyparse from generated parser
-./cminorcc --capabilities   # should mention flex-bison when implemented
+./cminorcc --capabilities   # frontend: flex+bison
+nm cminorcc | grep -E 'T yyparse$|T yylex$'
+./cminorcc --dump-tokens examples/basic.cm   # TOK_INT / IDENT via Flex
 ```
+
+Final release evidence (2026-12-10): `outputs/verification/capabilities_linux.txt`, `flex_symbols.txt`, `dump_tokens_basic.txt`.

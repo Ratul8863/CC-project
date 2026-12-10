@@ -141,11 +141,15 @@ char *driver_capabilities_text(void) {
            "max_input_bytes: %d\n"
            "max_tokens: %d\n"
            "max_block_nesting: %d\n"
+           "max_expr_nesting: %d\n"
+           "max_locals_per_block: %d\n"
+           "max_line_chars: %d\n"
            "max_functions: %d\n"
            "optional_extensions: none\n",
            CMINOR_LANGUAGE_VERSION, CMINORCC_VERSION_STRING, CMINOR_TARGET_TRIPLE,
            llc_line ? llc_line : "unknown", CMINOR_MAX_PARAMS, CMINOR_MAX_SOURCE_BYTES,
-           CMINOR_MAX_TOKENS, CMINOR_MAX_BLOCK_NESTING, CMINOR_MAX_FUNCTIONS);
+           CMINOR_MAX_TOKENS, CMINOR_MAX_BLOCK_NESTING, CMINOR_MAX_EXPR_NESTING,
+           CMINOR_MAX_LOCALS_PER_BLOCK, CMINOR_MAX_LINE_CHARS, CMINOR_MAX_FUNCTIONS);
   free(llc_line);
   size_t n = strlen(buf) + 1;
   char *copy = malloc(n);
@@ -200,7 +204,11 @@ int driver_run(const CompilerOptions *opts) {
   }
 
   if (!opts->source_path || !valid_source_suffix(opts->source_path)) {
-    fprintf(stderr, "COMMAND_ERROR: source must be a .cm or .c file\n");
+    DiagnosticBag bag;
+    diag_init(&bag);
+    diag_error(&bag, DIAG_COMMAND_ERROR, "source must be a .cm or .c file", NULL, 0, 0);
+    diag_print_all(&bag, stderr);
+    diag_free(&bag);
     return DRIVER_EXIT_USAGE;
   }
 
@@ -366,7 +374,11 @@ int driver_main(int argc, char **argv) {
   int prc = driver_parse_args(argc, argv, &opts);
   if (prc != DRIVER_EXIT_OK) {
     if (!opts.help && !opts.version && !opts.capabilities) {
-      fprintf(stderr, "COMMAND_ERROR: invalid command-line arguments\n");
+      DiagnosticBag bag;
+      diag_init(&bag);
+      diag_error(&bag, DIAG_COMMAND_ERROR, "invalid command-line arguments", NULL, 0, 0);
+      diag_print_all(&bag, stderr);
+      diag_free(&bag);
       usage(stderr);
     }
     return prc == DRIVER_EXIT_OK ? DRIVER_EXIT_OK : DRIVER_EXIT_USAGE;

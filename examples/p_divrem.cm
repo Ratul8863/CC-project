@@ -1,0 +1,7 @@
+int main(void) {
+    int q = 17 / -3;
+    int r = 17 % 3;
+    if (q != -5) return 1;
+    if (r != 2) return 2;
+    return 0;
+}

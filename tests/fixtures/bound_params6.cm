@@ -1,0 +1,1 @@
+int s(int a,int b,int c,int d,int e,int f){return a+b+c+d+e+f;} int main(void){return s(1,1,1,1,1,1)-6;}

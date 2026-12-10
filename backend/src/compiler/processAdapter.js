@@ -1,0 +1,110 @@
+import { spawn } from 'node:child_process';
+import { config } from '../config/index.js';
+
+/**
+ * Run an executable with structured argv (never shell:true).
+ */
+export function runProcess(executable, args, options = {}) {
+  const {
+    cwd,
+    timeoutMs = config.compileTimeoutMs,
+    maxOutputBytes = config.maxOutputBytes,
+    env = process.env,
+    input,
+  } = options;
+
+  const started = Date.now();
+
+  return new Promise((resolve) => {
+    let settled = false;
+    let stdout = '';
+    let stderr = '';
+    let stdoutBytes = 0;
+    let stderrBytes = 0;
+    let timedOut = false;
+    let truncated = false;
+
+    const child = spawn(executable, args, {
+      cwd,
+      env,
+      shell: false,
+      windowsHide: true,
+    });
+
+    const timer = setTimeout(() => {
+      timedOut = true;
+      try {
+        child.kill('SIGKILL');
+      } catch {
+        /* ignore */
+      }
+    }, timeoutMs);
+
+    const append = (which, chunk) => {
+      const s = chunk.toString('utf8');
+      const bytes = Buffer.byteLength(s);
+      if (which === 'out') {
+        stdoutBytes += bytes;
+        if (stdoutBytes <= maxOutputBytes) stdout += s;
+        else truncated = true;
+      } else {
+        stderrBytes += bytes;
+        if (stderrBytes <= maxOutputBytes) stderr += s;
+        else truncated = true;
+      }
+    };
+
+    child.stdout.on('data', (c) => append('out', c));
+    child.stderr.on('data', (c) => append('err', c));
+
+    if (input != null) {
+      child.stdin.write(input);
+      child.stdin.end();
+    } else {
+      child.stdin.end();
+    }
+
+    const finish = (payload) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve({
+        ...payload,
+        stdout,
+        stderr,
+        durationMs: Date.now() - started,
+        timedOut,
+        truncated,
+        argv: [executable, ...args],
+      });
+    };
+
+    child.on('error', (err) => {
+      finish({
+        ok: false,
+        exitCode: null,
+        signal: null,
+        error: err.code || err.message,
+        spawnError: true,
+      });
+    });
+
+    child.on('close', (code, signal) => {
+      finish({
+        ok: !timedOut && code === 0,
+        exitCode: code,
+        signal,
+        error: timedOut ? 'TIMEOUT' : null,
+        spawnError: false,
+      });
+    });
+  });
+}
+
+export function runCminorcc(args, options = {}) {
+  return runProcess(config.cminorccPath, args, options);
+}
+
+export function runGcc(args, options = {}) {
+  return runProcess(config.gccPath, args, options);
+}

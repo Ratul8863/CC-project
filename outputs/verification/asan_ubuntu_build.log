@@ -1,0 +1,30 @@
+make: Entering directory '/work/compiler'
+rm -rf obj generated ../cminorcc ../cminorcc.exe build
+mkdir -p obj
+mkdir -p generated
+bison -d -o generated/parser.tab.c src/parser.y
+flex -o generated/lex.yy.c src/lexer.l
+gcc -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/diagnostics.o src/diagnostics.c
+gcc -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/source.o src/source.c
+gcc -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/token.o src/token.c
+gcc -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/ast.o src/ast.c
+gcc -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/symbol_table.o src/symbol_table.c
+gcc -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/scope.o src/scope.c
+gcc -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/process.o src/process.c
+gcc -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/lexer_support.o src/lexer_support.c
+gcc -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/parser_rd.o src/parser_rd.c
+gcc -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/semantic.o src/semantic.c
+gcc -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/ir.o src/ir.c
+gcc -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/ir_builder.o src/ir_builder.c
+gcc -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/ir_printer.o src/ir_printer.c
+gcc -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/llvm_lowering.o src/llvm_lowering.c
+gcc -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/backend.o src/backend.c
+gcc -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/compiler.o src/compiler.c
+gcc -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/driver.o src/driver.c
+gcc -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/main.o src/main.c
+gcc -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/parse_fb.o src/parse_fb.c
+gcc -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/flex_tokenize.o src/flex_tokenize.c
+gcc -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/lex.yy.o generated/lex.yy.c
+gcc -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/parser.tab.o generated/parser.tab.c
+gcc -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -o ../cminorcc obj/diagnostics.o obj/source.o obj/token.o obj/ast.o obj/symbol_table.o obj/scope.o obj/process.o obj/lexer_support.o obj/parser_rd.o obj/semantic.o obj/ir.o obj/ir_builder.o obj/ir_printer.o obj/llvm_lowering.o obj/backend.o obj/compiler.o obj/driver.o obj/main.o obj/parse_fb.o obj/flex_tokenize.o obj/lex.yy.o obj/parser.tab.o -fsanitize=address,undefined
+make: Leaving directory '/work/compiler'

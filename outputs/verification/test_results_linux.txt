@@ -1,3 +1,4 @@
+wrote 22
 Using /work/cminorcc
 == CLI ==
   PASS cli_help
@@ -5,28 +6,53 @@ Using /work/cminorcc
   PASS cli_capabilities
   PASS cli_mutex
   PASS cli_missing_src
-== Positive --check ==
-  PASS check_basic.cm
-  PASS check_arithmetic.cm
-  PASS check_conditional.cm
-  PASS check_while_loop.cm
-  PASS check_for_loop.cm
-  PASS check_functions.cm
-  PASS check_factorial.cm
-  PASS check_mutual_recursion.cm
-  PASS check_short_circuit.cm
-  PASS check_complete_demo.cm
-  PASS check_b1_precedence.cm
-  PASS check_b2_recursion.cm
-  PASS check_b3_loops.cm
-  PASS check_b4_functions.cm
+  PASS cli_missing_file
+  PASS cli_bad_backend
+== Positive --check (36) ==
+  PASS pos_basic
+  PASS pos_arith
+  PASS pos_cond
+  PASS pos_while
+  PASS pos_for
+  PASS pos_funcs
+  PASS pos_fact
+  PASS pos_mutual
+  PASS pos_sc
+  PASS pos_demo
+  PASS pos_b1
+  PASS pos_b2
+  PASS pos_b3
+  PASS pos_b4
+  PASS pos_divrem
+  PASS pos_unary
+  PASS pos_assign
+  PASS pos_sidefx
+  PASS pos_ifelse
+  PASS pos_nested_loop
+  PASS pos_break
+  PASS pos_continue
+  PASS pos_for_empty
+  PASS pos_shadow
+  PASS pos_proto
+  PASS pos_void
+  PASS pos_six
+  PASS pos_early
+  PASS pos_relops
+  PASS pos_logic
+  PASS pos_parens
+  PASS pos_nested_if
+  PASS pos_while_break
+  PASS pos_for_cont
+  PASS pos_call_chain
+  PASS pos_many_locals
 == Dumps ==
   PASS dump_--dump-tokens
   PASS dump_--dump-ast
   PASS dump_--dump-symbols
   PASS dump_--dump-ir
   PASS dump_--emit-backend-ir
-== Negatives ==
+  PASS dump_tokens_flex_kinds
+== Negatives (36) ==
   PASS neg_n_include
   PASS neg_n_pct
   PASS neg_n_splice
@@ -51,7 +77,28 @@ Using /work/cminorcc
   PASS neg_n_float
   PASS neg_n_arr
   PASS neg_n_untermin
-== Robustness (100 mutations) ==
+  PASS neg_n_char
+  PASS neg_n_shift
+  PASS neg_n_ternary
+  PASS neg_n_bitand
+  PASS neg_n_7params
+  PASS neg_n_call7
+  PASS neg_n_typeassign
+  PASS neg_n_else
+  PASS neg_n_dupfn
+  PASS neg_n_voidarg
+  PASS neg_n_missing_semi
+  PASS neg_n_badident
+== Boundaries ==
+  PASS bound_nest16
+  PASS bound_expr16
+  PASS bound_fn32
+  PASS bound_params6
+  PASS bound_locals64
+  PASS bound_tokens_ok
+  PASS bound_longline
+  PASS bound_32kib
+== Robustness (100) ==
   PASS robust_000
   PASS robust_001
   PASS robust_002
@@ -152,7 +199,47 @@ Using /work/cminorcc
   PASS robust_097
   PASS robust_098
   PASS robust_099
-== E2E ==
-  PASS e2e_run
+== Native e2e ==
+  PASS e2e_pos_basic
+  PASS e2e_pos_arith
+  PASS e2e_pos_cond
+  PASS e2e_pos_while
+  PASS e2e_pos_for
+  PASS e2e_pos_funcs
+  PASS e2e_pos_fact
+  PASS e2e_pos_mutual
+  PASS e2e_pos_sc
+  PASS e2e_pos_demo
+  PASS e2e_pos_b1
+  PASS e2e_pos_b2
+  PASS e2e_pos_b3
+  PASS e2e_pos_b4
+  PASS e2e_pos_divrem
+  PASS e2e_pos_unary
+  PASS e2e_pos_assign
+  PASS e2e_pos_sidefx
+  PASS e2e_pos_ifelse
+  PASS e2e_pos_nested_loop
+  PASS e2e_pos_break
+  PASS e2e_pos_continue
+  PASS e2e_pos_for_empty
+  PASS e2e_pos_shadow
+  PASS e2e_pos_proto
+  PASS e2e_pos_void
+  PASS e2e_pos_six
+  PASS e2e_pos_early
+  PASS e2e_pos_relops
+  PASS e2e_pos_logic
+  PASS e2e_pos_parens
+  PASS e2e_pos_nested_if
+  PASS e2e_pos_while_break
+  PASS e2e_pos_for_cont
+  PASS e2e_pos_call_chain
+  PASS e2e_pos_many_locals
+== Backend ==
+  PASS backend_bad_outdir
+  PASS backend_preserve_on_llc_fail
+  PASS cli_diag_category
 
-Results: PASS=149 FAIL=0 BLOCKED=0 total_executed=149
+Results: PASS=232 FAIL=0 BLOCKED=0 total_executed=232
+Ledger: /work/outputs/verification/test_ledger.json

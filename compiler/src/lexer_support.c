@@ -378,6 +378,10 @@ int lexer_handwritten_tokenize(const SourceFile *source, DiagnosticBag *bag, Tok
 }
 
 int lexer_tokenize_all(LexerState *state) {
+#ifdef CMINOR_USE_FLEX_BISON
+  /* Canonical Linux path: same Flex scanner used by Bison parse. */
+  return flex_lexer_tokenize_all((void *)state);
+#else
   Token *toks = NULL;
   size_t n = 0;
   int rc = lexer_handwritten_tokenize(state->source, state->bag, &toks, &n);
@@ -385,6 +389,7 @@ int lexer_tokenize_all(LexerState *state) {
   state->token_count = n;
   state->token_capacity = n;
   return rc;
+#endif
 }
 
 int lexer_prepare_flex_input(const SourceFile *source, DiagnosticBag *bag) {

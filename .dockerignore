@@ -1,0 +1,15 @@
+**/node_modules
+**/dist
+**/.jobs
+**/.git
+**/cminorcc.exe
+outputs/e2e
+outputs/demo/*.o
+outputs/demo/complete_demo
+backend/.jobs
+frontend/playwright-report
+frontend/test-results
+**/*.md
+!docs/**
+.gitignore
+_archive_python_cminorcc

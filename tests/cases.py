@@ -1,62 +1,8 @@
-"""50+ distinct positive/negative cases for CM-VER-002."""
+"""Deprecated catalog — superseded by cases_data.py + run_tests.py (Phase 3).
 
-POSITIVE = [
-    ("p01_main0", "int main(void) { return 0; }\n", 0),
-    ("p02_arith", "int main(void) { if (1 + 2 * 3 != 7) return 1; return 0; }\n", 0),
-    ("p03_parens", "int main(void) { if ((1 + 2) * 3 != 9) return 1; return 0; }\n", 0),
-    ("p04_divrem", "int main(void) { if (7 / 2 != 3) return 1; if (7 % 2 != 1) return 1; return 0; }\n", 0),
-    ("p05_cmp", "int main(void) { if (!(1 < 2)) return 1; if (!(2 <= 2)) return 1; if (!(3 > 2)) return 1; if (!(3 >= 3)) return 1; return 0; }\n", 0),
-    ("p06_eq", "int main(void) { if (1 == 2) return 1; if (1 != 1) return 1; return 0; }\n", 0),
-    ("p07_not", "int main(void) { if (!0 != 1) return 1; if (!5 != 0) return 1; return 0; }\n", 0),
-    ("p08_and", "int main(void) { int x = 0; if (0 && (x = 1)) return 1; if (x != 0) return 1; return 0; }\n", 0),
-    ("p09_or", "int main(void) { int x = 0; if (1 || (x = 1)) { ; } if (x != 0) return 1; return 0; }\n", 0),
-    ("p10_assign", "int main(void) { int x; x = 5; if (x != 5) return 1; return 0; }\n", 0),
-    ("p11_assign_chain", "int main(void) { int a; int b; a = b = 3; if (a != 3) return 1; if (b != 3) return 1; return 0; }\n", 0),
-    ("p12_if_else", "int main(void) { int x = 0; if (0) x = 1; else x = 2; if (x != 2) return 1; return 0; }\n", 0),
-    ("p13_while", "int main(void) { int i = 0; while (i < 4) i = i + 1; if (i != 4) return 1; return 0; }\n", 0),
-    ("p14_for", "int main(void) { int s = 0; for (int i = 0; i < 4; i = i + 1) s = s + i; if (s != 6) return 1; return 0; }\n", 0),
-    ("p15_break", "int main(void) { int i = 0; while (1) { i = i + 1; if (i == 3) break; } if (i != 3) return 1; return 0; }\n", 0),
-    ("p16_continue", "int main(void) { int s = 0; int i; for (i = 0; i < 5; i = i + 1) { if (i == 2) continue; s = s + i; } if (s != 8) return 1; return 0; }\n", 0),
-    ("p17_shadow", "int main(void) { int x = 1; { int x = 9; } if (x != 1) return 1; return 0; }\n", 0),
-    ("p18_call", "int add(int a, int b) { return a + b; } int main(void) { if (add(2, 3) != 5) return 1; return 0; }\n", 0),
-    ("p19_proto", "int f(int x); int main(void) { if (f(4) != 8) return 1; return 0; } int f(int x) { return x + x; }\n", 0),
-    ("p20_rec", "int fact(int n) { if (n <= 1) return 1; return n * fact(n - 1); } int main(void) { if (fact(4) != 24) return 1; return 0; }\n", 0),
-    ("p21_void", "void g(void) { return; } int main(void) { g(); return 0; }\n", 0),
-    ("p22_unary", "int main(void) { if (- -3 != 3) return 1; if (+4 != 4) return 1; return 0; }\n", 0),
-    ("p23_comment_line", "int main(void) { // #include\n return 0; }\n", 0),
-    ("p24_comment_block", "int main(void) { int/**/a = 1; if (a != 1) return 1; return 0; }\n", 0),
-    ("p25_empty_stmt", "int main(void) { ;;; return 0; }\n", 0),
-    ("p26_nested_if", "int main(void) { int x = 0; if (1) if (0) x = 1; else x = 2; if (x != 2) return 1; return 0; }\n", 0),
-    ("p27_for_omit", "int main(void) { int i = 0; for (; i < 2; i = i + 1) { ; } if (i != 2) return 1; return 0; }\n", 0),
-    ("p28_block", "int main(void) { { int a = 1; } return 0; }\n", 0),
-    ("p29_params6", "int sum6(int a, int b, int c, int d, int e, int f) { return a+b+c+d+e+f; } int main(void) { if (sum6(1,1,1,1,1,1) != 6) return 1; return 0; }\n", 0),
-    ("p30_assign_paren", "int main(void) { int x; (x) = 7; if (x != 7) return 1; return 0; }\n", 0),
-]
+Kept only so old imports do not explode. Do not add new cases here.
+"""
 
-NEGATIVE = [
-    ("n01_include", "#include <stdio.h>\nint main(void) { return 0; }\n", "UNSUPPORTED_PREPROCESSING_DIRECTIVE"),
-    ("n02_percent_colon", "%:define X 5\nint main(void) { return 0; }\n", "UNSUPPORTED_PREPROCESSING_DIRECTIVE"),
-    ("n03_splice", "int main(void) { int x =\\\n1; return 0; }\n", "UNSUPPORTED_LINE_SPLICING"),
-    ("n04_unterminated", "int main(void) { int x /* bad\n", "LEXICAL_ERROR"),
-    ("n05_hex", "int main(void) { int x = 0x10; return 0; }\n", "UNSUPPORTED_FEATURE"),
-    ("n06_octal", "int main(void) { int x = 012; return 0; }\n", "UNSUPPORTED_FEATURE"),
-    ("n07_biglit", "int main(void) { int x = 2147483648; return 0; }\n", "UNSUPPORTED_FEATURE"),
-    ("n08_plusplus", "int main(void) { int x = 0; x++; return 0; }\n", "UNSUPPORTED_FEATURE"),
-    ("n09_string", "int main(void) { return \"a\"; }\n", "UNSUPPORTED_FEATURE"),
-    ("n10_redef", "int main(void) { int x = 1; int x = 2; return 0; }\n", "NAME_ERROR"),
-    ("n11_undecl", "int main(void) { return y; }\n", "NAME_ERROR"),
-    ("n12_undef_fn", "int f(void); int main(void) { return 0; }\n", "NAME_ERROR"),
-    ("n13_break", "int main(void) { break; return 0; }\n", "CONTROL_FLOW_ERROR"),
-    ("n14_continue", "int main(void) { continue; return 0; }\n", "CONTROL_FLOW_ERROR"),
-    ("n15_no_final", "int main(void) { if (1) return 0; }\n", "RETURN_ERROR"),
-    ("n16_void_ret_val", "void f(void) { return 1; } int main(void) { f(); return 0; }\n", "RETURN_ERROR"),
-    ("n17_int_ret_void", "int main(void) { return; }\n", "RETURN_ERROR"),
-    ("n18_bad_main", "void main(void) { return; }\n", "TYPE_ERROR"),
-    ("n19_main_args", "int main(int x) { return 0; }\n", "TYPE_ERROR"),
-    ("n20_call_argc", "int f(int x) { return x; } int main(void) { return f(); }\n", "CALL_ERROR"),
-    ("n21_assign_fn", "int f(void) { return 1; } int main(void) { f = 1; return 0; }\n", "TYPE_ERROR"),
-    ("n22_no_main", "int f(void) { return 1; }\n", "NAME_ERROR"),
-    ("n23_array", "int main(void) { int x[2]; return 0; }\n", "LEXICAL_ERROR"),
-    ("n24_floatkw", "int main(void) { float x; return 0; }\n", "UNSUPPORTED_FEATURE"),
-    ("n25_empty_params", "int f() { return 1; } int main(void) { return f(); }\n", "SYNTAX_ERROR"),
-]
+from cases_data import NEGATIVE, POSITIVE
+
+__all__ = ["POSITIVE", "NEGATIVE"]

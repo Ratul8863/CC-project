@@ -1,25 +1,24 @@
 requirement_id,description,implementation_file,implementation_reference,test_id,expected_result,actual_result,evidence_path,status
-CM-SCP-001,Accept compulsory / reject invalid,compiler/src/driver.c,driver_run,positive+negative,exit 0/1,PASS,outputs/verification/test_results_linux.txt,VERIFIED
-CM-SCP-002,Student stages through IR lowering,compiler/src/*,pipeline,dumps+e2e,stage outputs,PASS,outputs/demo/,VERIFIED
-CM-SCP-003,Single file no preprocessor,compiler/src/lexer.l,cm_was_line_start,neg_n_include,UNSUPPORTED_PREPROCESSING_DIRECTIVE,PASS,outputs/verification/test_results_linux.txt,VERIFIED
-CM-SCP-004,Emit .s via llc,compiler/src/backend.c,backend_llc_emit_asm,e2e_asm,.s produced,PASS,outputs/demo/complete_demo.s,VERIFIED
-CM-SCP-006,Trace with loop+call,examples/complete_demo.cm,run_demo.sh,demo,exit 0,PASS exit 0,outputs/demo/execution_result.txt,VERIFIED
-EXT-001,C11 implementation,compiler/src/*.c,C11 flags,build,builds,PASS,docs/dependency_versions.md,VERIFIED
-EXT-002,Flex/Bison student grammar,compiler/src/lexer.l;parser.y;parse_fb.c,USE_FLEX_BISON=1,capabilities frontend,flex+bison,PASS,docs/flex_bison_integration.md,VERIFIED
-EXT-004,LLVM llc backend,compiler/src/backend.c,llc 19.1.7,e2e,assembly+exe,PASS,docs/dependency_versions.md,VERIFIED
-EXT-006,GCC never compiles .cm as C,scripts/run_demo.sh;backend.c,only .s/.o,e2e,ELF from .s,PASS,outputs/demo/commands.log,VERIFIED
-CM-LANG-001,int/void only,compiler/src/semantic.c,types,neg_n_float,reject,PASS,outputs/verification/test_results_linux.txt,VERIFIED
-CM-LANG-002,exactly one int main(void),compiler/src/semantic.c,main check,neg_n_nomain,error,PASS,outputs/verification/test_results_linux.txt,VERIFIED
-CM-LEX-001,identifiers/keywords,compiler/src/lexer.l,Flex rules,dump_tokens,tokens,PASS,outputs/demo/tokens.txt,VERIFIED
-CM-LEX-002,decimal literals,compiler/src/lexer.l,strtoull,neg_n_big,UNSUPPORTED_FEATURE,PASS,outputs/verification/test_results_linux.txt,VERIFIED
-CM-LEX-005,preprocessing directives,compiler/src/lexer.l,cm_was_line_start,neg_n_include/n_pct,diag,PASS,outputs/verification/test_results_linux.txt,VERIFIED
-CM-SYN-001,Appendix A grammar,compiler/src/parser.y,Bison,positive examples,AST,PASS,outputs/demo/ast.txt,VERIFIED
-CM-SEM-001,scopes,compiler/src/semantic.c;scope.c,nested scopes,b3_loops,PASS,PASS,examples/b3_loops.cm,VERIFIED
+CM-SCP-001,Accept compulsory / reject invalid,compiler/src/driver.c,driver_run,pos+neg,exit 0/1,PASS 72 functional,outputs/verification/test_summary.json,VERIFIED
+CM-SCP-002,Student stages through IR lowering,compiler/src/*,pipeline,dumps+native,stage outputs,PASS,outputs/demo/,VERIFIED
+CM-SCP-003,No preprocessor,compiler/src/lexer.l,cm_was_line_start,neg_n_include,diag,PASS,outputs/verification/test_results_linux.txt,VERIFIED
+CM-SCP-004,Emit .s via llc,compiler/src/backend.c,backend_llc_emit_asm,e2e_*,.s+exe,PASS native=36,outputs/verification/test_summary.json,VERIFIED
+CM-SCP-006,Demo with loop+call,examples/complete_demo.cm,run_demo.sh,demo,exit 0,PASS,outputs/demo/execution_result.txt,VERIFIED
+EXT-001,C11 implementation,compiler/src/*.c,C11,build,builds,PASS,docs/dependency_versions.md,VERIFIED
+EXT-002,Flex/Bison student grammar,compiler/src/lexer.l;parser.y;flex_tokenize.c,USE_FLEX_BISON=1,dump_tokens_flex_kinds,flex dump+parse,PASS,docs/flex_bison_integration.md,VERIFIED
+EXT-004,LLVM llc backend,compiler/src/backend.c,llc 19.1.7,e2e,ELF exe,PASS,docs/dependency_versions.md,VERIFIED
+EXT-006,GCC never compiles .cm,scripts/run_demo.sh;backend.c,only .s/.o,e2e,ELF from .s,PASS,outputs/demo/commands.log,VERIFIED
+CM-LEX-001,identifiers/keywords,compiler/src/lexer.l,Flex,dump_tokens,tokens,PASS,outputs/demo/tokens.txt,VERIFIED
+CM-SYN-001,Appendix A grammar,compiler/src/parser.y,Bison,pos_*,AST,PASS,outputs/demo/ast.txt,VERIFIED
+CM-SEM-001,scopes,compiler/src/semantic.c,scopes,pos_shadow,PASS,PASS,outputs/verification/test_results_linux.txt,VERIFIED
 CM-IR-002,student TAC IR,compiler/src/ir_builder.c,generate_ir,dump_ir,TAC,PASS,outputs/demo/student_ir.txt,VERIFIED
-CM-CG-001,IR to LLVM,compiler/src/llvm_lowering.c,lower_ir_to_llvm,emit-backend-ir,.ll,PASS,outputs/demo/complete_demo.ll,VERIFIED
-CM-CLI-001,cminorcc command,compiler/src/main.c,CLI,cli_*,ok,PASS,outputs/verification/test_results_linux.txt,VERIFIED
+CM-CG-001,IR to LLVM,compiler/src/llvm_lowering.c,lower_ir_to_llvm,e2e,valid .ll,PASS,outputs/demo/complete_demo.ll,VERIFIED
+CM-CLI-001,cminorcc CLI,compiler/src/main.c;driver.c,CLI,cli_*,ok,PASS,outputs/verification/test_results_linux.txt,VERIFIED
 CM-DIA-002,diagnostic categories,compiler/src/diagnostics.c,categories,neg_*,present,PASS,outputs/verification/test_results_linux.txt,VERIFIED
-CM-VER-002,>=50 functional cases,tests/run_tests.py,pos+neg,suite,>=50,149 total,outputs/verification/test_results_linux.txt,VERIFIED
-CM-VER-002b,>=100 malformed,tests/run_tests.py,robust_000-099,100 mutations,no hang,PASS,outputs/verification/test_results_linux.txt,VERIFIED
-CM-NFR-asan,ASan/UBSan,compiler/Makefile,sanitizer target,sanitizer,clean run,BLOCKED alpine musl libasan,docs/test_results.md,BLOCKED
+CM-VER-002,>=50 functional cases,tests/run_tests.py,36+36,suite,>=50,72 functional,outputs/verification/test_summary.json,VERIFIED
+CM-VER-002b,>=100 malformed,tests/run_tests.py,robust_000-099,100,no hang,PASS,outputs/verification/test_summary.json,VERIFIED
+CM-VER-native,native execution suite,tests/run_tests.py,e2e_pos_*,36,exe exits,PASS,outputs/verification/test_summary.json,VERIFIED
+CM-VER-bound,resource minima,tests/run_tests.py,bound_*,accept within limits,PASS,outputs/verification/test_results_linux.txt,VERIFIED
+CM-NFR-asan,ASan/UBSan (optional quality tool; not SRS acceptance gate),compiler/Makefile;scripts/ubuntu_asan_verify.sh,sanitizer,ubuntu_asan_suite,PASS=232 no ASan/UBSan faults,PASS Ubuntu 24.04; Alpine musl link BLOCKED,outputs/verification/test_results_asan_ubuntu.txt,VERIFIED
 CM-DEL-004,output evidence,outputs/demo/,artifacts,demo,all stages,PASS,outputs/demo/,VERIFIED
+WEB-CONTRACT,future web JSON contract,docs/web_integration_contract.md,schema,doc,documented,IMPLEMENTED,docs/web_integration_contract.md,IMPLEMENTED

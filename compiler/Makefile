@@ -38,12 +38,12 @@ COMMON_SRCS = \
 
 ifeq ($(USE_FLEX_BISON),1)
   CPPFLAGS = -Iinclude -I$(GEN_DIR) -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1
-  EXTRA_SRCS = $(SRC_DIR)/parse_fb.c
+  EXTRA_SRCS = $(SRC_DIR)/parse_fb.c $(SRC_DIR)/flex_tokenize.c
   ALL_C_SRCS = $(COMMON_SRCS) $(EXTRA_SRCS)
   GEN_OBJS = $(OBJ_DIR)/lex.yy.o $(OBJ_DIR)/parser.tab.o
 else
   CPPFLAGS = -Iinclude -I$(SRC_DIR) -D_POSIX_C_SOURCE=200809L
-  EXTRA_SRCS = $(SRC_DIR)/parser_bison_stubs.c
+  EXTRA_SRCS = $(SRC_DIR)/parser_bison_stubs.c $(SRC_DIR)/flex_tokenize.c
   ALL_C_SRCS = $(COMMON_SRCS) $(EXTRA_SRCS)
   GEN_OBJS =
 endif

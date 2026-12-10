@@ -187,7 +187,14 @@ int backend_llc_emit_asm(const char *ll_text, const char *out_s_path, Diagnostic
     return -1;
   }
 
-  char *llc = backend_find_tool("llc");
+  char *llc = NULL;
+  const char *llc_override = getenv("CMINOR_LLC");
+  if (llc_override && llc_override[0]) {
+    llc = xstrdup(llc_override);
+  }
+  if (!llc) {
+    llc = backend_find_tool("llc");
+  }
   if (!llc) {
     llc = backend_find_tool("llc19"); /* Alpine packages llc as llc19 */
   }

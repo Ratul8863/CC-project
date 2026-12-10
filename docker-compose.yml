@@ -1,0 +1,26 @@
+# Trusted local demonstration only — bound to localhost.
+services:
+  studio:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    image: cminor-studio:local
+    container_name: cminor-studio
+    ports:
+      - "127.0.0.1:3001:3001"
+      - "127.0.0.1:5173:5173"
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "3001"
+      CMINORCC_PATH: /app/cminorcc
+      LLC_PATH: llc
+      GCC_PATH: gcc
+      PROJECT_ROOT: /app
+      EXAMPLES_DIR: /app/examples
+      VERIFICATION_DIR: /app/outputs/verification
+      CORS_ORIGIN: "http://127.0.0.1:5173,http://localhost:5173"
+      ALLOW_NATIVE_RUN: "true"
+      TRUSTED_LOCAL_ONLY: "true"
+      STUDIO_MODE: all
+      NODE_ENV: production
+    restart: unless-stopped

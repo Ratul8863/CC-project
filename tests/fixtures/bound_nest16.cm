@@ -1,0 +1,1 @@
+int main(void) { { int x0 = 1; { int x1 = 1; { int x2 = 1; { int x3 = 1; { int x4 = 1; { int x5 = 1; { int x6 = 1; { int x7 = 1; { int x8 = 1; { int x9 = 1; { int x10 = 1; { int x11 = 1; { int x12 = 1; { int x13 = 1; { int x14 = 1; { int x15 = 1; return x15; }}}}}}}}}}}}}}}} return 0; }

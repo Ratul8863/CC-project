@@ -15,8 +15,12 @@
 static DiagnosticBag *cm_lex_bag = NULL;
 static const char *cm_lex_path = "";
 static int cm_col = 1;
+static int cm_tok_col = 1;
+static int cm_tok_line = 1;
 static int cm_at_line_start = 1;
 static int cm_was_line_start = 1;
+static int cm_token_count = 0;
+static int cm_token_limit_hit = 0;
 
 static char *cm_strdup(const char *s) {
   if (!s) {
@@ -49,16 +53,28 @@ void cm_lexer_bind(DiagnosticBag *bag, const char *path) {
   cm_lex_bag = bag;
   cm_lex_path = path ? path : "";
   cm_col = 1;
+  cm_tok_col = 1;
+  cm_tok_line = 1;
   cm_at_line_start = 1;
+  cm_token_count = 0;
+  cm_token_limit_hit = 0;
   yylineno = 1;
 }
 
+int cm_lexer_tok_line(void) { return cm_tok_line; }
+int cm_lexer_tok_col(void) { return cm_tok_col; }
+int cm_lexer_token_count(void) { return cm_token_count; }
+
 static void cm_user_action(void) {
+  /* Capture start location before advancing past this match. */
+  cm_tok_line = yylineno;
+  cm_tok_col = cm_col;
   cm_was_line_start = cm_at_line_start;
   for (int i = 0; i < yyleng; i++) {
     if (yytext[i] == '\n') {
       cm_at_line_start = 1;
       cm_col = 1;
+      /* yylineno is maintained by Flex %option yylineno */
     } else {
       cm_at_line_start = 0;
       cm_col++;
@@ -66,7 +82,19 @@ static void cm_user_action(void) {
   }
 }
 #define YY_USER_ACTION cm_user_action();
-#define RETURN_AT_LINE_START(tok) do { cm_at_line_start = 0; return (tok); } while (0)
+#define RETURN_AT_LINE_START(tok)                                                              \
+  do {                                                                                         \
+    cm_at_line_start = 0;                                                                      \
+    if (!cm_token_limit_hit) {                                                                 \
+      cm_token_count++;                                                                        \
+      if (cm_token_count > CMINOR_MAX_TOKENS) {                                                \
+        cm_token_limit_hit = 1;                                                                \
+        diag_error(cm_lex_bag, DIAG_LIMIT_ERROR, "token count exceeds 4000", cm_lex_path,       \
+                   yylineno, cm_col);                                                          \
+      }                                                                                        \
+    }                                                                                          \
+    return (tok);                                                                              \
+  } while (0)
 
 %}
 

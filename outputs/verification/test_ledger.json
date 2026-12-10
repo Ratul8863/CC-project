@@ -1,0 +1,1858 @@
+[
+  {
+    "id": "cli_help",
+    "category": "cli",
+    "input_hash": "",
+    "expected": "",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "cli_version",
+    "category": "cli",
+    "input_hash": "",
+    "expected": "",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "cli_capabilities",
+    "category": "cli",
+    "input_hash": "",
+    "expected": "",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "cli_mutex",
+    "category": "cli",
+    "input_hash": "",
+    "expected": "",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "cli_missing_src",
+    "category": "cli",
+    "input_hash": "",
+    "expected": "",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "cli_missing_file",
+    "category": "cli",
+    "input_hash": "",
+    "expected": "",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "cli_bad_backend",
+    "category": "cli",
+    "input_hash": "",
+    "expected": "",
+    "observed": "error [BACKEND_ERROR]: QBE backend not implemented in this baseline; use --backend=llvm\n",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_basic",
+    "category": "positive",
+    "input_hash": "bed58c3270e7a5e1",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_arith",
+    "category": "positive",
+    "input_hash": "b9c809e89880dc1f",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_cond",
+    "category": "positive",
+    "input_hash": "a036cc9bd2daaa09",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_while",
+    "category": "positive",
+    "input_hash": "586618edac26df00",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_for",
+    "category": "positive",
+    "input_hash": "c86e2d488f119099",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_funcs",
+    "category": "positive",
+    "input_hash": "d45891eb5f3fdeb0",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_fact",
+    "category": "positive",
+    "input_hash": "2dea89c7a91ff146",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_mutual",
+    "category": "positive",
+    "input_hash": "2ab4351719599e35",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_sc",
+    "category": "positive",
+    "input_hash": "2e1a1acac3f6f7b6",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_demo",
+    "category": "positive",
+    "input_hash": "36df7704cb41cd13",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_b1",
+    "category": "positive",
+    "input_hash": "04e18d16c68ceb61",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_b2",
+    "category": "positive",
+    "input_hash": "5437bc6fbb7ff121",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_b3",
+    "category": "positive",
+    "input_hash": "0f5929d078bb38cf",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_b4",
+    "category": "positive",
+    "input_hash": "0a9088b24724073e",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_divrem",
+    "category": "positive",
+    "input_hash": "881ae53aa1f1286c",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_unary",
+    "category": "positive",
+    "input_hash": "e41e9c6c01759253",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_assign",
+    "category": "positive",
+    "input_hash": "472c566090a6c92f",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_sidefx",
+    "category": "positive",
+    "input_hash": "cf7dd35f92d922a6",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_ifelse",
+    "category": "positive",
+    "input_hash": "df19c39c631d57e9",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_nested_loop",
+    "category": "positive",
+    "input_hash": "1ed186e3b938a8d1",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_break",
+    "category": "positive",
+    "input_hash": "b324fd62082731e8",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_continue",
+    "category": "positive",
+    "input_hash": "4431321c66e44a5a",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_for_empty",
+    "category": "positive",
+    "input_hash": "46efe956c156b9ea",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_shadow",
+    "category": "positive",
+    "input_hash": "6fe4a0c719d3e6ea",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_proto",
+    "category": "positive",
+    "input_hash": "9f278693bd19c13c",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_void",
+    "category": "positive",
+    "input_hash": "1165eb9400cc994e",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_six",
+    "category": "positive",
+    "input_hash": "1f5828ef40a12b97",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_early",
+    "category": "positive",
+    "input_hash": "b9f1cded76e43047",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_relops",
+    "category": "positive",
+    "input_hash": "20073788d222b333",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_logic",
+    "category": "positive",
+    "input_hash": "cee82285d43ec239",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_parens",
+    "category": "positive",
+    "input_hash": "efb9fe19bd93f6c4",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_nested_if",
+    "category": "positive",
+    "input_hash": "a12bb7d884fb4678",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_while_break",
+    "category": "positive",
+    "input_hash": "43519a1c502ec205",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_for_cont",
+    "category": "positive",
+    "input_hash": "1a947caf95c1447f",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_call_chain",
+    "category": "positive",
+    "input_hash": "477def510759605e",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "pos_many_locals",
+    "category": "positive",
+    "input_hash": "bbe5d0a89f4dabfc",
+    "expected": "rc=0",
+    "observed": "rc=0",
+    "status": "PASS"
+  },
+  {
+    "id": "dump_--dump-tokens",
+    "category": "dump",
+    "input_hash": "36df7704cb41cd13",
+    "expected": "",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "dump_--dump-ast",
+    "category": "dump",
+    "input_hash": "36df7704cb41cd13",
+    "expected": "",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "dump_--dump-symbols",
+    "category": "dump",
+    "input_hash": "36df7704cb41cd13",
+    "expected": "",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "dump_--dump-ir",
+    "category": "dump",
+    "input_hash": "36df7704cb41cd13",
+    "expected": "",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "dump_--emit-backend-ir",
+    "category": "dump",
+    "input_hash": "36df7704cb41cd13",
+    "expected": "",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "dump_tokens_flex_kinds",
+    "category": "dump",
+    "input_hash": "",
+    "expected": "",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_include",
+    "category": "negative",
+    "input_hash": "2ef0ef9824c5a558",
+    "expected": "UNSUPPORTED_PREPROCESSING_DIRECTIVE",
+    "observed": "/work/tests/fixtures/n_include.cm:1:2: error [UNSUPPORTED_PREPROCESSING_DIRECTIVE]: preprocessing directives are not sup",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_pct",
+    "category": "negative",
+    "input_hash": "e21e454fc6bd9328",
+    "expected": "UNSUPPORTED_PREPROCESSING_DIRECTIVE",
+    "observed": "/work/tests/fixtures/n_pct.cm:1:3: error [UNSUPPORTED_PREPROCESSING_DIRECTIVE]: preprocessing directives are not support",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_splice",
+    "category": "negative",
+    "input_hash": "8a1a3890b2aeeb22",
+    "expected": "UNSUPPORTED_LINE_SPLICING",
+    "observed": "/work/tests/fixtures/n_splice.cm:2:1: error [UNSUPPORTED_LINE_SPLICING]: backslash line-splicing is not supported\n",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_hex",
+    "category": "negative",
+    "input_hash": "0298031c396fd8f4",
+    "expected": "UNSUPPORTED_FEATURE",
+    "observed": "/work/tests/fixtures/n_hex.cm:1:30: error [UNSUPPORTED_FEATURE]: non-decimal integer literal is not supported\n/work/test",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_oct",
+    "category": "negative",
+    "input_hash": "b3ac71a165ce34fb",
+    "expected": "UNSUPPORTED_FEATURE",
+    "observed": "/work/tests/fixtures/n_oct.cm:1:29: error [UNSUPPORTED_FEATURE]: leading-zero integer literal is not supported\n/work/tes",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_big",
+    "category": "negative",
+    "input_hash": "35492b6d6718e9b5",
+    "expected": "UNSUPPORTED_FEATURE",
+    "observed": "/work/tests/fixtures/n_big.cm:1:36: error [UNSUPPORTED_FEATURE]: integer literal exceeds 2147483647\n/work/tests/fixtures",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_pp",
+    "category": "negative",
+    "input_hash": "2d30ba705ada904f",
+    "expected": "UNSUPPORTED_FEATURE",
+    "observed": "/work/tests/fixtures/n_pp.cm:1:32: error [UNSUPPORTED_FEATURE]: operator is not supported\n",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_str",
+    "category": "negative",
+    "input_hash": "9ae1abcc55dc3e55",
+    "expected": "UNSUPPORTED_FEATURE",
+    "observed": "/work/tests/fixtures/n_str.cm:1:28: error [UNSUPPORTED_FEATURE]: string/character literals are not supported\n",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_redef",
+    "category": "negative",
+    "input_hash": "91daeebddd0e7518",
+    "expected": "NAME_ERROR",
+    "observed": "/work/tests/fixtures/n_redef.cm:1:1: error [NAME_ERROR]: redefinition of 'x' in the same scope\n/work/tests/fixtures/n_re",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_und",
+    "category": "negative",
+    "input_hash": "2cd8e861394eed0e",
+    "expected": "NAME_ERROR",
+    "observed": "/work/tests/fixtures/n_und.cm:1:1: error [NAME_ERROR]: undeclared identifier 'y'\n",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_undefn",
+    "category": "negative",
+    "input_hash": "23e7c063e78d776f",
+    "expected": "NAME_ERROR",
+    "observed": "/work/tests/fixtures/n_undefn.cm:1:1: error [NAME_ERROR]: function 'f' declared but not defined\n",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_break",
+    "category": "negative",
+    "input_hash": "89214423aafd298a",
+    "expected": "CONTROL_FLOW_ERROR",
+    "observed": "/work/tests/fixtures/n_break.cm:1:1: error [CONTROL_FLOW_ERROR]: 'break' outside loop\n",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_cont",
+    "category": "negative",
+    "input_hash": "4d6e86560f9e46da",
+    "expected": "CONTROL_FLOW_ERROR",
+    "observed": "/work/tests/fixtures/n_cont.cm:1:1: error [CONTROL_FLOW_ERROR]: 'continue' outside loop\n",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_nofinal",
+    "category": "negative",
+    "input_hash": "470badc264afe268",
+    "expected": "RETURN_ERROR",
+    "observed": "/work/tests/fixtures/n_nofinal.cm:1:1: error [RETURN_ERROR]: int function 'main' must end with a top-level return <expr>",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_voidret",
+    "category": "negative",
+    "input_hash": "138f1d6231f2b229",
+    "expected": "RETURN_ERROR",
+    "observed": "/work/tests/fixtures/n_voidret.cm:1:1: error [RETURN_ERROR]: void function cannot return a value\n",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_intvoid",
+    "category": "negative",
+    "input_hash": "715c7dc4256fbf5b",
+    "expected": "RETURN_ERROR",
+    "observed": "/work/tests/fixtures/n_intvoid.cm:1:1: error [RETURN_ERROR]: int function must return a value\n/work/tests/fixtures/n_int",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_badmain",
+    "category": "negative",
+    "input_hash": "ba3693fd427c2575",
+    "expected": "TYPE_ERROR",
+    "observed": "/work/tests/fixtures/n_badmain.cm:1:1: error [TYPE_ERROR]: main must be declared as int main(void)\n",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_mainargs",
+    "category": "negative",
+    "input_hash": "4de82adb64d7f66b",
+    "expected": "TYPE_ERROR",
+    "observed": "/work/tests/fixtures/n_mainargs.cm:1:1: error [TYPE_ERROR]: main must be declared as int main(void)\n",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_argc",
+    "category": "negative",
+    "input_hash": "3d432c4d666a12f9",
+    "expected": "CALL_ERROR",
+    "observed": "/work/tests/fixtures/n_argc.cm:1:1: error [CALL_ERROR]: function 'f' expects 1 argument(s), got 0\n",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_nomain",
+    "category": "negative",
+    "input_hash": "07e31c947182a3a4",
+    "expected": "NAME_ERROR",
+    "observed": "/work/tests/fixtures/n_nomain.cm:1:1: error [NAME_ERROR]: program must define exactly one int main(void)\n",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_emptypar",
+    "category": "negative",
+    "input_hash": "3bca09ed3ab20b51",
+    "expected": "SYNTAX_ERROR",
+    "observed": "/work/tests/fixtures/n_emptypar.cm:1:1: error [SYNTAX_ERROR]: empty parameter list must be written as (void)\n",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_float",
+    "category": "negative",
+    "input_hash": "c62868f42c18922c",
+    "expected": "UNSUPPORTED_FEATURE",
+    "observed": "/work/tests/fixtures/n_float.cm:1:23: error [UNSUPPORTED_FEATURE]: reserved word is not a C Minor identifier\n",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_arr",
+    "category": "negative",
+    "input_hash": "bda9118808f4ca6a",
+    "expected": "LEXICAL_ERROR",
+    "observed": "/work/tests/fixtures/n_arr.cm:1:24: error [LEXICAL_ERROR]: unknown character\n/work/tests/fixtures/n_arr.cm:1:1: error [S",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_untermin",
+    "category": "negative",
+    "input_hash": "fc2bdeead50a3ee8",
+    "expected": "LEXICAL_ERROR",
+    "observed": "/work/tests/fixtures/n_untermin.cm:2:1: error [LEXICAL_ERROR]: unterminated block comment\n/work/tests/fixtures/n_untermi",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_char",
+    "category": "negative",
+    "input_hash": "b19f6e4d6b21b649",
+    "expected": "UNSUPPORTED_FEATURE",
+    "observed": "/work/tests/fixtures/n_char.cm:1:28: error [UNSUPPORTED_FEATURE]: string/character literals are not supported\n",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_shift",
+    "category": "negative",
+    "input_hash": "c1a71d79e380eaff",
+    "expected": "UNSUPPORTED_FEATURE",
+    "observed": "/work/tests/fixtures/n_shift.cm:1:29: error [UNSUPPORTED_FEATURE]: operator is not supported\n/work/tests/fixtures/n_shif",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_ternary",
+    "category": "negative",
+    "input_hash": "48d1cf4f74de59e9",
+    "expected": "UNSUPPORTED_FEATURE",
+    "observed": "/work/tests/fixtures/n_ternary.cm:1:28: error [UNSUPPORTED_FEATURE]: operator '?' is not supported\n/work/tests/fixtures/",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_bitand",
+    "category": "negative",
+    "input_hash": "710d4bd003cbf63d",
+    "expected": "LEXICAL_ERROR",
+    "observed": "/work/tests/fixtures/n_bitand.cm:1:28: error [LEXICAL_ERROR]: unknown character\n/work/tests/fixtures/n_bitand.cm:1:1: er",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_7params",
+    "category": "negative",
+    "input_hash": "556b50b083d2974c",
+    "expected": "UNSUPPORTED_FEATURE",
+    "observed": "/work/tests/fixtures/n_7params.cm:1:1: error [UNSUPPORTED_FEATURE]: functions may have at most 6 parameters\n/work/tests/",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_call7",
+    "category": "negative",
+    "input_hash": "2d4ba9a6678f2941",
+    "expected": "CALL_ERROR",
+    "observed": "/work/tests/fixtures/n_call7.cm:1:1: error [CALL_ERROR]: at most 6 arguments allowed\n",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_typeassign",
+    "category": "negative",
+    "input_hash": "15506dadbb53d3bf",
+    "expected": "SYNTAX_ERROR",
+    "observed": "/work/tests/fixtures/n_typeassign.cm:1:1: error [SYNTAX_ERROR]: syntax error, unexpected TOK_VOID\n",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_else",
+    "category": "negative",
+    "input_hash": "113c5289cadfee49",
+    "expected": "SYNTAX_ERROR",
+    "observed": "/work/tests/fixtures/n_else.cm:1:1: error [SYNTAX_ERROR]: syntax error, unexpected TOK_ELSE\n",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_dupfn",
+    "category": "negative",
+    "input_hash": "39e20df268de7001",
+    "expected": "NAME_ERROR",
+    "observed": "/work/tests/fixtures/n_dupfn.cm:1:1: error [NAME_ERROR]: redefinition of function\n",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_voidarg",
+    "category": "negative",
+    "input_hash": "a340389fb97f1f80",
+    "expected": "TYPE_ERROR",
+    "observed": "/work/tests/fixtures/n_voidarg.cm:1:1: error [TYPE_ERROR]: return value has void type\n",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_missing_semi",
+    "category": "negative",
+    "input_hash": "b6aeb27447c5b610",
+    "expected": "SYNTAX_ERROR",
+    "observed": "/work/tests/fixtures/n_missing_semi.cm:1:1: error [SYNTAX_ERROR]: syntax error, unexpected TOK_RBRACE, expecting TOK_SEM",
+    "status": "PASS"
+  },
+  {
+    "id": "neg_n_badident",
+    "category": "negative",
+    "input_hash": "ef9043f2f65f6c44",
+    "expected": "SYNTAX_ERROR",
+    "observed": "/work/tests/fixtures/n_badident.cm:1:1: error [SYNTAX_ERROR]: syntax error, unexpected TOK_INT_LIT, expecting TOK_IDENT\n",
+    "status": "PASS"
+  },
+  {
+    "id": "bound_nest16",
+    "category": "boundary",
+    "input_hash": "1b7044da02ba6fd5",
+    "expected": "",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "bound_expr16",
+    "category": "boundary",
+    "input_hash": "b28f0b0631e6db2b",
+    "expected": "",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "bound_fn32",
+    "category": "boundary",
+    "input_hash": "c21d5c9d00b4bb3a",
+    "expected": "",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "bound_params6",
+    "category": "boundary",
+    "input_hash": "4c562e4f8dc9b19b",
+    "expected": "",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "bound_locals64",
+    "category": "boundary",
+    "input_hash": "c92f6355a9f0d957",
+    "expected": "",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "bound_tokens_ok",
+    "category": "boundary",
+    "input_hash": "29f4d3dfa4738c11",
+    "expected": "",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "bound_longline",
+    "category": "boundary",
+    "input_hash": "a08e518edecf6684",
+    "expected": "",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "bound_32kib",
+    "category": "boundary",
+    "input_hash": "c7e217cf6866025b",
+    "expected": "bytes=31879 ",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_000",
+    "category": "malformed",
+    "input_hash": "5ce897c79508b93f",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_001",
+    "category": "malformed",
+    "input_hash": "3335fb342bcd615f",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_002",
+    "category": "malformed",
+    "input_hash": "df06568d7e8efb89",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_003",
+    "category": "malformed",
+    "input_hash": "a41d58f25df630a6",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_004",
+    "category": "malformed",
+    "input_hash": "c65073d6292e1888",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_005",
+    "category": "malformed",
+    "input_hash": "1a8f499dd9c36d53",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_006",
+    "category": "malformed",
+    "input_hash": "26b9949ab402279f",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_007",
+    "category": "malformed",
+    "input_hash": "b751b9cb314f8a5d",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_008",
+    "category": "malformed",
+    "input_hash": "216bb9b57df247b0",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_009",
+    "category": "malformed",
+    "input_hash": "e73cfb04758ab775",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_010",
+    "category": "malformed",
+    "input_hash": "c3b1847d8db3e164",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_011",
+    "category": "malformed",
+    "input_hash": "72986d7aca07c224",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_012",
+    "category": "malformed",
+    "input_hash": "aace162650b9414a",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_013",
+    "category": "malformed",
+    "input_hash": "fbe748aee89832cf",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_014",
+    "category": "malformed",
+    "input_hash": "88111d426a9691fe",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_015",
+    "category": "malformed",
+    "input_hash": "09de53664080190b",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_016",
+    "category": "malformed",
+    "input_hash": "045b43b62a84bd0f",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_017",
+    "category": "malformed",
+    "input_hash": "2784f04cb5c072be",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_018",
+    "category": "malformed",
+    "input_hash": "5b2d88de48e86db3",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_019",
+    "category": "malformed",
+    "input_hash": "a7801f256c83672a",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_020",
+    "category": "malformed",
+    "input_hash": "87b6c3e834e52778",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_021",
+    "category": "malformed",
+    "input_hash": "53a045779d51f9d1",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_022",
+    "category": "malformed",
+    "input_hash": "adee0f21fb446cec",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_023",
+    "category": "malformed",
+    "input_hash": "2c30ef6a6a5186c0",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_024",
+    "category": "malformed",
+    "input_hash": "b810f1ebcbcb4049",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_025",
+    "category": "malformed",
+    "input_hash": "16e67efb6f3bf772",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_026",
+    "category": "malformed",
+    "input_hash": "4c65a40413b4b752",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_027",
+    "category": "malformed",
+    "input_hash": "18c225a1bdf933cf",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_028",
+    "category": "malformed",
+    "input_hash": "4c27f71dfa87b66e",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_029",
+    "category": "malformed",
+    "input_hash": "491efa8f731ecbdf",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_030",
+    "category": "malformed",
+    "input_hash": "6a1222f3a34b6bd4",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_031",
+    "category": "malformed",
+    "input_hash": "ff0eeec1b0f0af8c",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_032",
+    "category": "malformed",
+    "input_hash": "3790944cd102eb36",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_033",
+    "category": "malformed",
+    "input_hash": "3889709e4b02b1e8",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_034",
+    "category": "malformed",
+    "input_hash": "8fde0cfd3e17b966",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_035",
+    "category": "malformed",
+    "input_hash": "fab9620653e11a34",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_036",
+    "category": "malformed",
+    "input_hash": "e11a24f67cb8d676",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_037",
+    "category": "malformed",
+    "input_hash": "157e4cb2fe57c410",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_038",
+    "category": "malformed",
+    "input_hash": "7f54d98c48c5d33e",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_039",
+    "category": "malformed",
+    "input_hash": "9252f68f7f73a314",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_040",
+    "category": "malformed",
+    "input_hash": "b39c7a4af63d2c7c",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_041",
+    "category": "malformed",
+    "input_hash": "655d3841e91125f8",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_042",
+    "category": "malformed",
+    "input_hash": "a4db268331427df1",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_043",
+    "category": "malformed",
+    "input_hash": "b5a6988341a5fb9c",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_044",
+    "category": "malformed",
+    "input_hash": "f66f7e65bf4b2d85",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_045",
+    "category": "malformed",
+    "input_hash": "2d3287094754d810",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_046",
+    "category": "malformed",
+    "input_hash": "c461dd516d8aedd0",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_047",
+    "category": "malformed",
+    "input_hash": "2e667f6bb6e12aeb",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_048",
+    "category": "malformed",
+    "input_hash": "883ca036e0df98e1",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_049",
+    "category": "malformed",
+    "input_hash": "5314bb38e584c113",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_050",
+    "category": "malformed",
+    "input_hash": "2e1300334f97221a",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_051",
+    "category": "malformed",
+    "input_hash": "507f91d88c22f1a7",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_052",
+    "category": "malformed",
+    "input_hash": "26950f50a2aa9925",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_053",
+    "category": "malformed",
+    "input_hash": "445f1f98262625c6",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_054",
+    "category": "malformed",
+    "input_hash": "04098652ea92994a",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_055",
+    "category": "malformed",
+    "input_hash": "df7314a6ae6e3599",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_056",
+    "category": "malformed",
+    "input_hash": "225dfc61f5af85c8",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_057",
+    "category": "malformed",
+    "input_hash": "872415cfc832d969",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_058",
+    "category": "malformed",
+    "input_hash": "d5398542323ffc5e",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_059",
+    "category": "malformed",
+    "input_hash": "65e07351e517b77e",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_060",
+    "category": "malformed",
+    "input_hash": "81a41f6ad2ef29b1",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_061",
+    "category": "malformed",
+    "input_hash": "264a36269736b896",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_062",
+    "category": "malformed",
+    "input_hash": "c1ea6cddbbb8c8ab",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_063",
+    "category": "malformed",
+    "input_hash": "d47df3a7444ddbb3",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_064",
+    "category": "malformed",
+    "input_hash": "dc988bb6ef1d077a",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_065",
+    "category": "malformed",
+    "input_hash": "0ca41817f450b8d2",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_066",
+    "category": "malformed",
+    "input_hash": "7220e422b0105644",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_067",
+    "category": "malformed",
+    "input_hash": "50803d0a343899c3",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_068",
+    "category": "malformed",
+    "input_hash": "fdee5807452a5748",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_069",
+    "category": "malformed",
+    "input_hash": "ace1bf3ab117b47d",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_070",
+    "category": "malformed",
+    "input_hash": "d998502b8de20c01",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_071",
+    "category": "malformed",
+    "input_hash": "b1d8f62738ea5495",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_072",
+    "category": "malformed",
+    "input_hash": "a007ef01fdc45b80",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_073",
+    "category": "malformed",
+    "input_hash": "547cd244ab0635fb",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_074",
+    "category": "malformed",
+    "input_hash": "f4c0ea02c6cdaec5",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_075",
+    "category": "malformed",
+    "input_hash": "9ae1e087fdb7d5da",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_076",
+    "category": "malformed",
+    "input_hash": "beca21b5c9f680b9",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_077",
+    "category": "malformed",
+    "input_hash": "5b9dc85ed4264e0e",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_078",
+    "category": "malformed",
+    "input_hash": "33fa381036fb1ba9",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_079",
+    "category": "malformed",
+    "input_hash": "80cde3f2f5f38d67",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_080",
+    "category": "malformed",
+    "input_hash": "42d1de14e76d1663",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_081",
+    "category": "malformed",
+    "input_hash": "7786b02578275d0a",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_082",
+    "category": "malformed",
+    "input_hash": "9dff0abe742f3f92",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_083",
+    "category": "malformed",
+    "input_hash": "f1a72ce1647c59a7",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_084",
+    "category": "malformed",
+    "input_hash": "d43eecb6ca1449d8",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_085",
+    "category": "malformed",
+    "input_hash": "19e56b602579cc36",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_086",
+    "category": "malformed",
+    "input_hash": "2970495821f8fae6",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_087",
+    "category": "malformed",
+    "input_hash": "ea0e523f0b7ac60b",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_088",
+    "category": "malformed",
+    "input_hash": "79caf84975c3d6ce",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_089",
+    "category": "malformed",
+    "input_hash": "e6ad57b3b76bce69",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_090",
+    "category": "malformed",
+    "input_hash": "c81326d06869e179",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_091",
+    "category": "malformed",
+    "input_hash": "e9614db433c31381",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_092",
+    "category": "malformed",
+    "input_hash": "3cee9dcd9b6c1944",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_093",
+    "category": "malformed",
+    "input_hash": "5934334fea6f7d7e",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_094",
+    "category": "malformed",
+    "input_hash": "60b141ba0f9e1f1e",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_095",
+    "category": "malformed",
+    "input_hash": "1679c961dd7efcb9",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_096",
+    "category": "malformed",
+    "input_hash": "18a94cecae35fe09",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_097",
+    "category": "malformed",
+    "input_hash": "c54e2f2ac352a920",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_098",
+    "category": "malformed",
+    "input_hash": "db10b1918a00719c",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "robust_099",
+    "category": "malformed",
+    "input_hash": "987b46ad640a04f6",
+    "expected": "rc=1",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_basic",
+    "category": "native",
+    "input_hash": "bed58c3270e7a5e1",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_arith",
+    "category": "native",
+    "input_hash": "b9c809e89880dc1f",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_cond",
+    "category": "native",
+    "input_hash": "a036cc9bd2daaa09",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_while",
+    "category": "native",
+    "input_hash": "586618edac26df00",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_for",
+    "category": "native",
+    "input_hash": "c86e2d488f119099",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_funcs",
+    "category": "native",
+    "input_hash": "d45891eb5f3fdeb0",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_fact",
+    "category": "native",
+    "input_hash": "2dea89c7a91ff146",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_mutual",
+    "category": "native",
+    "input_hash": "2ab4351719599e35",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_sc",
+    "category": "native",
+    "input_hash": "2e1a1acac3f6f7b6",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_demo",
+    "category": "native",
+    "input_hash": "36df7704cb41cd13",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_b1",
+    "category": "native",
+    "input_hash": "04e18d16c68ceb61",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_b2",
+    "category": "native",
+    "input_hash": "5437bc6fbb7ff121",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_b3",
+    "category": "native",
+    "input_hash": "0f5929d078bb38cf",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_b4",
+    "category": "native",
+    "input_hash": "0a9088b24724073e",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_divrem",
+    "category": "native",
+    "input_hash": "881ae53aa1f1286c",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_unary",
+    "category": "native",
+    "input_hash": "e41e9c6c01759253",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_assign",
+    "category": "native",
+    "input_hash": "472c566090a6c92f",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_sidefx",
+    "category": "native",
+    "input_hash": "cf7dd35f92d922a6",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_ifelse",
+    "category": "native",
+    "input_hash": "df19c39c631d57e9",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_nested_loop",
+    "category": "native",
+    "input_hash": "1ed186e3b938a8d1",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_break",
+    "category": "native",
+    "input_hash": "b324fd62082731e8",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_continue",
+    "category": "native",
+    "input_hash": "4431321c66e44a5a",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_for_empty",
+    "category": "native",
+    "input_hash": "46efe956c156b9ea",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_shadow",
+    "category": "native",
+    "input_hash": "6fe4a0c719d3e6ea",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_proto",
+    "category": "native",
+    "input_hash": "9f278693bd19c13c",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_void",
+    "category": "native",
+    "input_hash": "1165eb9400cc994e",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_six",
+    "category": "native",
+    "input_hash": "1f5828ef40a12b97",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_early",
+    "category": "native",
+    "input_hash": "b9f1cded76e43047",
+    "expected": "exe_exit=1",
+    "observed": "exe_exit=1",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_relops",
+    "category": "native",
+    "input_hash": "20073788d222b333",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_logic",
+    "category": "native",
+    "input_hash": "cee82285d43ec239",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_parens",
+    "category": "native",
+    "input_hash": "efb9fe19bd93f6c4",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_nested_if",
+    "category": "native",
+    "input_hash": "a12bb7d884fb4678",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_while_break",
+    "category": "native",
+    "input_hash": "43519a1c502ec205",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_for_cont",
+    "category": "native",
+    "input_hash": "1a947caf95c1447f",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_call_chain",
+    "category": "native",
+    "input_hash": "477def510759605e",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "e2e_pos_many_locals",
+    "category": "native",
+    "input_hash": "bbe5d0a89f4dabfc",
+    "expected": "exe_exit=0",
+    "observed": "exe_exit=0",
+    "status": "PASS"
+  },
+  {
+    "id": "backend_bad_outdir",
+    "category": "backend",
+    "input_hash": "",
+    "expected": "/work/outputs/e2e:0:0: error [IO_ERROR]: failed to replace output assembly file\n",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "backend_preserve_on_llc_fail",
+    "category": "backend",
+    "input_hash": "",
+    "expected": "error [BACKEND_ERROR]: llc failed (exit -1)\n",
+    "observed": "ok",
+    "status": "PASS"
+  },
+  {
+    "id": "cli_diag_category",
+    "category": "cli",
+    "input_hash": "",
+    "expected": "",
+    "observed": "ok",
+    "status": "PASS"
+  }
+]

@@ -22,6 +22,9 @@ typedef struct SemanticPass {
   size_t function_count;
   FuncDef *current_function;
   int loop_depth;
+  int block_depth;
+  int expr_depth;
+  int locals_in_block;
 } SemanticPass;
 
 static void track_symbol(SemanticPass *pass, Symbol *sym) {
@@ -149,6 +152,16 @@ static void analyze_expr(SemanticPass *pass, Expr *expr) {
     return;
   }
 
+  int nest = expr->kind == EXPR_GROUP || expr->kind == EXPR_UNARY || expr->kind == EXPR_BINARY ||
+             expr->kind == EXPR_ASSIGN || expr->kind == EXPR_CALL;
+  if (nest) {
+    pass->expr_depth++;
+    if (pass->expr_depth > CMINOR_MAX_EXPR_NESTING) {
+      diag_error(pass->bag, DIAG_LIMIT_ERROR, "expression nesting exceeds 16", expr->span.path,
+                 expr->span.start_line, expr->span.start_col);
+    }
+  }
+
   expr->is_lvalue = false;
   expr->resolved_symbol = NULL;
 
@@ -242,6 +255,10 @@ static void analyze_expr(SemanticPass *pass, Expr *expr) {
     expr->inferred_type = CM_TYPE_INT;
     break;
   }
+
+  if (nest) {
+    pass->expr_depth--;
+  }
 }
 
 static void analyze_return(SemanticPass *pass, Stmt *stmt) {
@@ -269,6 +286,12 @@ static void analyze_return(SemanticPass *pass, Stmt *stmt) {
 }
 
 static void analyze_local(SemanticPass *pass, LocalDecl *decl) {
+  pass->locals_in_block++;
+  if (pass->locals_in_block > CMINOR_MAX_LOCALS_PER_BLOCK) {
+    diag_error(pass->bag, DIAG_LIMIT_ERROR, "more than 64 local declarations in one block",
+               decl->span.path, decl->span.start_line, decl->span.start_col);
+  }
+
   if (decl->init) {
     analyze_expr(pass, decl->init);
     if (decl->init->inferred_type == CM_TYPE_VOID) {
@@ -325,7 +348,14 @@ static void analyze_stmt(SemanticPass *pass, Stmt *stmt) {
     pass->loop_depth--;
     break;
 
-  case STMT_FOR:
+  case STMT_FOR: {
+    int saved_locals = pass->locals_in_block;
+    pass->block_depth++;
+    if (pass->block_depth > CMINOR_MAX_BLOCK_NESTING) {
+      diag_error(pass->bag, DIAG_LIMIT_ERROR, "block nesting exceeds 16", stmt->span.path,
+                 stmt->span.start_line, stmt->span.start_col);
+    }
+    pass->locals_in_block = 0;
     scope_push(&pass->ctx->scopes, SCOPE_BLOCK);
     if (stmt->as.for_stmt.init_decl) {
       analyze_local(pass, stmt->as.for_stmt.init_decl);
@@ -343,7 +373,10 @@ static void analyze_stmt(SemanticPass *pass, Stmt *stmt) {
     analyze_stmt(pass, stmt->as.for_stmt.body);
     pass->loop_depth--;
     scope_pop_keep_syms(&pass->ctx->scopes);
+    pass->block_depth--;
+    pass->locals_in_block = saved_locals;
     break;
+  }
 
   case STMT_BREAK:
     if (pass->loop_depth == 0) {
@@ -376,7 +409,14 @@ static void analyze_block(SemanticPass *pass, Block *block, bool new_scope) {
   if (!block) {
     return;
   }
+  int saved_locals = pass->locals_in_block;
   if (new_scope) {
+    pass->block_depth++;
+    if (pass->block_depth > CMINOR_MAX_BLOCK_NESTING) {
+      diag_error(pass->bag, DIAG_LIMIT_ERROR, "block nesting exceeds 16", block->span.path,
+                 block->span.start_line, block->span.start_col);
+    }
+    pass->locals_in_block = 0;
     scope_push(&pass->ctx->scopes, SCOPE_BLOCK);
   }
   for (size_t i = 0; i < block->item_count; i++) {
@@ -389,6 +429,8 @@ static void analyze_block(SemanticPass *pass, Block *block, bool new_scope) {
   }
   if (new_scope) {
     scope_pop_keep_syms(&pass->ctx->scopes);
+    pass->block_depth--;
+    pass->locals_in_block = saved_locals;
   }
 }
 

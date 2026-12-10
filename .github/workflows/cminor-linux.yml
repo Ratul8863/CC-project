@@ -1,0 +1,53 @@
+name: C Minor Linux Verify
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: Ubuntu Flex/Bison/LLVM
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential flex bison llvm clang binutils make python3 file
+
+      - name: Record versions
+        run: |
+          uname -a
+          gcc --version | head -n1
+          flex --version | head -n1
+          bison --version | head -n1
+          llc --version | head -n5
+          python3 --version
+
+      - name: Build (Flex + Bison)
+        run: make -C compiler USE_FLEX_BISON=1 -j$(nproc)
+
+      - name: Prove Flex/Bison linked
+        run: |
+          ./cminorcc --capabilities
+          nm ./cminorcc | grep -E ' T yyparse$| T yylex$'
+
+      - name: Frontend + e2e tests
+        run: python3 tests/run_tests.py | tee outputs/verification/test_results_linux.txt
+
+      - name: Demo evidence
+        run: bash scripts/run_demo.sh
+
+      - name: Sanitizer build + suite
+        run: bash scripts/ubuntu_asan_verify.sh
+
+      - name: Upload demo artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cminor-demo-outputs
+          path: |
+            outputs/demo/
+            outputs/verification/

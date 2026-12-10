@@ -1,0 +1,55 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseTokens } from '../src/compiler/parsers/tokens.js';
+import { parseAst } from '../src/compiler/parsers/ast.js';
+import { parseSymbols } from '../src/compiler/parsers/symbols.js';
+import { parseStudentIr } from '../src/compiler/parsers/ir.js';
+import { parseDiagnostics } from '../src/compiler/parsers/diagnostics.js';
+
+describe('parsers', () => {
+  it('parses tokens', () => {
+    const tokens = parseTokens('1:1\tTOK_INT\tint\n1:5\tIDENT\tmain\n1:3\tEOF\n');
+    assert.equal(tokens.length, 3);
+    assert.equal(tokens[1].kind, 'IDENT');
+    assert.equal(tokens[1].lexeme, 'main');
+  });
+
+  it('parses AST tree edges', () => {
+    const ast = parseAst('Program @1:1\n  FunctionDef int main(void) @1:1\n    Block @1:1\n');
+    assert.equal(ast.nodes.length, 3);
+    assert.equal(ast.edges.length, 2);
+    assert.equal(ast.edges[0].parent, 'n0');
+  });
+
+  it('parses symbols', () => {
+    const syms = parseSymbols('function int main(void) scope=0 defined=true @1:1\nlocal int x scope=1 @2:3\n');
+    assert.equal(syms[0].kind, 'function');
+    assert.equal(syms[0].name, 'main');
+    assert.equal(syms[1].name, 'x');
+    assert.equal(syms[1].scope, 1);
+  });
+
+  it('builds CFG from student IR', () => {
+    const ir = parseStudentIr(`# C Minor Student IR
+func int @main(void) {
+entry:
+  t1 = sle 1, 5
+  br t1, body, end
+body:
+  jmp entry
+end:
+  ret 0
+}
+`);
+    assert.equal(ir.cfg.length, 1);
+    assert.ok(ir.cfg[0].edges.some((e) => e.kind === 'true'));
+    assert.ok(ir.cfg[0].edges.some((e) => e.kind === 'unconditional'));
+  });
+
+  it('parses diagnostics', () => {
+    const d = parseDiagnostics('input.cm:1:2: error [SYNTAX_ERROR]: unexpected token\n');
+    assert.equal(d.length, 1);
+    assert.equal(d[0].category, 'SYNTAX_ERROR');
+    assert.equal(d[0].line, 1);
+  });
+});

@@ -1,0 +1,7 @@
+int bump(int x) { return x + 1; }
+int main(void) {
+    int a = 1;
+    int b = bump(a) + bump(a);
+    if (b != 4) return 1;
+    return 0;
+}

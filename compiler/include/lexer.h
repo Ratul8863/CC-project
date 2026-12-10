@@ -53,6 +53,14 @@ int yylex(void);
 /* Bind diagnostics/path for the Flex scanner (defined in lexer.l). */
 void cm_lexer_bind(DiagnosticBag *bag, const char *path);
 
+/* Token start location for the most recent Flex match (Flex build). */
+int cm_lexer_tok_line(void);
+int cm_lexer_tok_col(void);
+int cm_lexer_token_count(void);
+
+/* Flex-driven tokenize used by --dump-tokens / STAGE_LEX when Flex is linked. */
+int flex_lexer_tokenize_all(void *lexer_state);
+
 #ifdef __cplusplus
 }
 #endif

@@ -1,0 +1,10 @@
+{
+  "PASS": 232,
+  "FAIL": 0,
+  "BLOCKED": 0,
+  "positive": 36,
+  "negative": 36,
+  "malformed": 100,
+  "native": 36,
+  "boundary": 8
+}

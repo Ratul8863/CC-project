@@ -10,6 +10,8 @@ This project was developed with assistance from the **Cursor** AI coding agent (
 - Generating documentation drafts and requirement ledger structure.
 - Debugging (e.g. 32-bit `long` overflow on large integer literals under MinGW; Flex CRLF/`#`/`0x` rules; Docker Alpine verification path).
 - Phase 2 audit: Docker verification image, Flex/Bison canonical wiring, native e2e evidence, traceability updates.
+- Phase 3: Flex `--dump-tokens` unification, LLVM lowering defects (name mangling, short-circuit alloca, arg temps), expanded functional/native/boundary tests, web contract doc.
+- Phase 4–6: Express API wrapping `cminorcc`, React Studio UI (Monaco/React Flow), Docker Compose packaging, dump→JSON adapters, integration tests.
 
 ## What students must personally review and validate
 

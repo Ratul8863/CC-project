@@ -1,0 +1,66 @@
+# C Minor Compiler Studio — Linux toolchain + Node API + Vite frontend
+# Base matches the verified Alpine compiler image family.
+FROM postgres:16-alpine
+
+USER root
+RUN apk add --no-cache \
+    build-base \
+    flex \
+    bison \
+    llvm19 \
+    llvm19-linker-tools \
+    python3 \
+    make \
+    binutils \
+    file \
+    bash \
+    coreutils \
+    nodejs \
+    npm \
+    curl
+
+ENV PATH="/usr/lib/llvm19/bin:${PATH}"
+WORKDIR /app
+
+# Compiler sources
+COPY compiler /app/compiler
+COPY examples /app/examples
+COPY tests /app/tests
+COPY scripts /app/scripts
+COPY outputs/verification /app/outputs/verification
+COPY Makefile /app/Makefile
+
+RUN make -C compiler USE_FLEX_BISON=1 -j"$(getconf _NPROCESSORS_ONLN)" \
+ && test -x /app/cminorcc
+
+# Backend
+COPY backend/package.json /app/backend/package.json
+RUN cd /app/backend && npm install --omit=dev
+COPY backend /app/backend
+
+# Frontend
+COPY frontend/package.json /app/frontend/package.json
+RUN cd /app/frontend && npm install
+COPY frontend /app/frontend
+ARG VITE_API_URL=http://127.0.0.1:3001
+ENV VITE_API_URL=$VITE_API_URL
+RUN cd /app/frontend && npm run build
+
+ENV HOST=0.0.0.0 \
+    PORT=3001 \
+    CMINORCC_PATH=/app/cminorcc \
+    LLC_PATH=llc \
+    GCC_PATH=gcc \
+    PROJECT_ROOT=/app \
+    EXAMPLES_DIR=/app/examples \
+    VERIFICATION_DIR=/app/outputs/verification \
+    CORS_ORIGIN=http://127.0.0.1:5173,http://localhost:5173 \
+    ALLOW_NATIVE_RUN=true \
+    TRUSTED_LOCAL_ONLY=true
+
+EXPOSE 3001 5173
+
+COPY scripts/studio_entrypoint.sh /app/scripts/studio_entrypoint.sh
+RUN sed -i 's/\r$//' /app/scripts/studio_entrypoint.sh && chmod +x /app/scripts/studio_entrypoint.sh
+
+CMD ["bash", "/app/scripts/studio_entrypoint.sh"]

@@ -1,0 +1,34 @@
+make: Entering directory '/work/compiler'
+rm -rf obj generated ../cminorcc ../cminorcc.exe build
+mkdir -p obj
+mkdir -p generated
+bison -d -o generated/parser.tab.c src/parser.y
+flex -o generated/lex.yy.c src/lexer.l
+clang -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/diagnostics.o src/diagnostics.c
+clang -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/source.o src/source.c
+clang -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/token.o src/token.c
+clang -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/ast.o src/ast.c
+clang -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/symbol_table.o src/symbol_table.c
+clang -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/scope.o src/scope.c
+clang -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/process.o src/process.c
+clang -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/lexer_support.o src/lexer_support.c
+clang -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/parser_rd.o src/parser_rd.c
+clang -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/semantic.o src/semantic.c
+clang -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/ir.o src/ir.c
+clang -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/ir_builder.o src/ir_builder.c
+clang -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/ir_printer.o src/ir_printer.c
+clang -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/llvm_lowering.o src/llvm_lowering.c
+clang -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/backend.o src/backend.c
+clang -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/compiler.o src/compiler.c
+clang -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/driver.o src/driver.c
+clang -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/main.o src/main.c
+clang -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/parse_fb.o src/parse_fb.c
+clang -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/flex_tokenize.o src/flex_tokenize.c
+clang -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/lex.yy.o generated/lex.yy.c
+clang -Iinclude -Igenerated -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1 -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -c -o obj/parser.tab.o generated/parser.tab.c
+clang -std=c11 -Wall -Wextra -Wno-unused-function -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer -o ../cminorcc obj/diagnostics.o obj/source.o obj/token.o obj/ast.o obj/symbol_table.o obj/scope.o obj/process.o obj/lexer_support.o obj/parser_rd.o obj/semantic.o obj/ir.o obj/ir_builder.o obj/ir_printer.o obj/llvm_lowering.o obj/backend.o obj/compiler.o obj/driver.o obj/main.o obj/parse_fb.o obj/flex_tokenize.o obj/lex.yy.o obj/parser.tab.o -fsanitize=address,undefined
+/usr/lib/gcc/x86_64-alpine-linux-musl/15.2.0/../../../../x86_64-alpine-linux-musl/bin/ld: cannot find /usr/lib/llvm21/lib/clang/21/lib/x86_64-alpine-linux-musl/libclang_rt.asan_static.a: No such file or directory
+/usr/lib/gcc/x86_64-alpine-linux-musl/15.2.0/../../../../x86_64-alpine-linux-musl/bin/ld: cannot find /usr/lib/llvm21/lib/clang/21/lib/x86_64-alpine-linux-musl/libclang_rt.asan.a: No such file or directory
+clang: error: linker command failed with exit code 1 (use -v to see invocation)
+make: *** [Makefile:58: ../cminorcc] Error 1
+make: Leaving directory '/work/compiler'

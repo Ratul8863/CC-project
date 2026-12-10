@@ -67,10 +67,29 @@ make test
 python3 tests/run_tests.py
 ```
 
+Latest observed (2026-12-10): **PASS=232 FAIL=0** on Alpine (clean) and Ubuntu 24.04 (ASan/UBSan). See `docs/test_results.md` and `docs/implementation_status.md`.
+
 ## Documentation
 
-See `docs/` for architecture, user guide, developer report, IR spec, traceability, viva guide, and AI-assistance disclosure.
+See `docs/` for architecture, user guide, developer report, IR spec, traceability, viva guide, web integration contract, and AI-assistance disclosure.
 
 ## Labs
 
 Prior labs under `labs/` and `sec_59_*` were **not** modified. They informed Flex/Bison/AST style only; C Minor grammar follows the SRS, not lab_04’s smaller subset.
+
+## C Minor Compiler Studio (optional web layer)
+
+Local academic IDE around the existing CLI. Does **not** replace `cminorcc`.
+
+```powershell
+cd project
+docker compose build
+docker compose up
+```
+
+- UI: http://127.0.0.1:5173  
+- API: http://127.0.0.1:3001/api/health  
+
+Docs: `docs/docker_setup.md`, `docs/api_reference.md`, `docs/web_architecture.md`, `docs/security_model.md`.
+
+Trusted localhost demo only — not a public sandbox.

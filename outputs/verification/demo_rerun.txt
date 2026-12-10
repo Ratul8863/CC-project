@@ -1,0 +1,44 @@
+cminorcc --dump-tokens examples/complete_demo.cm
+cminorcc --dump-ast examples/complete_demo.cm
+cminorcc --dump-symbols examples/complete_demo.cm
+cminorcc --dump-ir examples/complete_demo.cm
+cminorcc --emit-backend-ir examples/complete_demo.cm -o /work/outputs/demo/complete_demo.ll
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+cminorcc examples/complete_demo.cm -o /work/outputs/demo/complete_demo.s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+gcc -c /work/outputs/demo/complete_demo.s -o /work/outputs/demo/complete_demo.o
+gcc -no-pie /work/outputs/demo/complete_demo.o -o /work/outputs/demo/complete_demo
+./outputs/demo/complete_demo ; echo exit=0
+executable exit status: 0

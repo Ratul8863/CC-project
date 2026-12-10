@@ -1,42 +1,59 @@
-# Test results (Phase 2)
+# Test results (final release verification)
 
-## Linux container (Flex + Bison + LLVM 19)
+Observed: **2026-12-10**.
+
+## Clean Linux (Alpine Flex + Bison + LLVM 19.1.7)
 
 | Metric | Count |
 |--------|------:|
-| Total executed | 149 |
-| PASS | 149 |
+| Total executed | 232 |
+| PASS | 232 |
 | FAIL | 0 |
 | BLOCKED | 0 |
 
-### By category (`tests/run_tests.py`, Linux Flex/Bison)
+### By category
 
 | Category | Count | Result |
 |----------|------:|--------|
-| CLI | 5 | PASS |
-| Positive functional (`--check`) | 14 | PASS |
-| Stage dumps | 5 | PASS |
-| Negative functional | 24 | PASS |
-| Distinct malformed/mutated (robust_000–099) | 100 | PASS (5s timeout each) |
-| Native execution (complete pipeline) | 1 | PASS |
-| Boundary covered inside positives/negatives | ≥4 (loops, recursion, big int, empty params) | PASS |
-| Regression (suite re-run after Flex/Bison fixes) | 149 | PASS |
-| Backend failure path | covered via e2e + CLI mutex / missing src | PASS |
-| Memory safety (ASan/UBSan) | 0 runnable on Alpine | **BLOCKED** |
+| CLI | 7 | PASS |
+| Positive functional (`--check`) | **36** | PASS |
+| Negative functional | **36** | PASS |
+| Stage dumps | 6 | PASS |
+| Resource boundary | 8 | PASS |
+| Malformed/mutated (5s timeout) | **100** | PASS |
+| Native e2e (full pipeline + exe exit) | **36** | PASS |
+| Backend failure / preserve / diag | 3 | PASS |
 
-Functional positive+negative distinct cases: **38** named + stage dumps; with robustness mutations the suite exceeds SRS ≥50 functional and ≥100 malformed minima (149 executed).
+Distinct functional inputs (positive + negative): **72** (≥50 SRS minimum).  
+Malformed inputs: **100** distinct mutations, each with `TIMEOUT = 5.0` in `tests/run_tests.py`.  
+Ledger: `outputs/verification/test_ledger.json`, `test_summary.json`.  
+Log: `outputs/verification/test_results_linux.txt`.
 
-Evidence file: `outputs/verification/test_results_linux.txt`
-
-## Memory safety
+## Ubuntu 24.04 ASan/UBSan (optional quality gate)
 
 | Check | Result |
 |-------|--------|
-| AddressSanitizer / UBSan link on Alpine musl | **BLOCKED** (`libasan` undefined `__sanitizer::struct_sock_fprog_sz`) |
-| Frontend checks under normal build | PASS |
+| Sanitizer build (`-fsanitize=address,undefined`) | **PASS** — linked on glibc |
+| Smoke (`complete_demo`, dumps, short-circuit / loops / logic `.s`, malformed fixtures) | **ASAN_SMOKE_OK** |
+| Full suite under sanitizer binary | **PASS=232 FAIL=0** |
+| Alpine musl ASan/UBSan link | **BLOCKED** (missing `__asan_*` / `__ubsan_*` runtime symbols) |
 
-Retry ASan on glibc Ubuntu when Docker Hub pulls work, or via GitHub Actions `ubuntu-24.04`.
+Evidence: `outputs/verification/asan_ubuntu_build.log`, `asan_ubuntu_result.txt`, `test_results_asan_ubuntu.txt`, prior Alpine `asan_build.log`.
 
-## Demo evidence
+**Note:** AddressSanitizer is a recommended memory-safety *tool*, not an explicit compulsory SRS acceptance requirement. It is recorded here as optional verification that now passes on Ubuntu glibc after fixing a short-circuit IR temporary leak (`free(out)` after `ir_val_temp` in `ir_builder.c`).
 
-`outputs/demo/` contains tokens, AST, symbols, student IR, `.ll`, `.s`, `.o`, ELF executable, `execution_result.txt` (exit 0).
+## Demo
+
+`outputs/demo/` regenerated on clean Alpine rebuild; executable exit **0**.
+
+## Flex scanner consistency
+
+| Check | Observed |
+|-------|----------|
+| `--capabilities` frontend | `flex+bison` |
+| Linked symbols | `yylex`, `yyparse`, `flex_lexer_tokenize_all` present |
+| `--dump-tokens examples/basic.cm` | Flex kinds (`TOK_INT`, `IDENT`, …) |
+
+## Resource minima exercised
+
+Boundary cases accept at: nest 16, expr nest 16, 32 functions, 6 params, 64 locals, token budget, 2048-char line, 32 KiB source (`bound_*` in suite).

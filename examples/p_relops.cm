@@ -1,0 +1,9 @@
+int main(void) {
+    if (!(1 < 2)) return 1;
+    if (!(2 <= 2)) return 2;
+    if (!(3 > 2)) return 3;
+    if (!(3 >= 3)) return 4;
+    if (!(4 == 4)) return 5;
+    if (!(4 != 5)) return 6;
+    return 0;
+}

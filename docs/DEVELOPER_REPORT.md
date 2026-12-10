@@ -2,14 +2,14 @@
 
 ## Lexer
 
-- **Handwritten** `lexer_support.c` implements full SRS lexical policy (used by default driver).
-- **Flex** `lexer.l` mirrors the same rules for Linux Flex builds.
+- **Flex** `lexer.l` is the canonical Linux scanner (`USE_FLEX_BISON=1`); `--dump-tokens` uses the same `yylex` path via `flex_tokenize.c`.
+- **Handwritten** `lexer_support.c` remains the Windows/MinGW fallback (`USE_FLEX_BISON=0`).
 - Tokens retain path, lexeme, line/column; unsupported operators are not split.
 
 ## Parser / AST
 
-- **Recursive descent** `parser_rd.c` builds typed AST (`ast.h`).
-- **Bison** `parser.y` encodes the same Appendix A grammar with semantic actions.
+- **Bison** `parser.y` is the canonical Linux parser; semantic actions build the typed AST (`ast.h`).
+- **Recursive descent** `parser_rd.c` is the Windows/MinGW fallback.
 - Dangling-else binds to nearest `if`. `(void)` required for empty parameter lists.
 
 ## Semantic analysis
@@ -36,4 +36,4 @@ Labs were not copied as the C Minor grammar; SRS wins on conflicts.
 
 ## Known host limitation
 
-On the authoring Windows machine without Ubuntu WSL/`llc`, assembly generation and native execution remain **BLOCKED**; LLVM text and all frontend stages are verified.
+On the authoring Windows machine without Linux/`llc`, local native assembly remains unavailable. **Docker Alpine** and **Ubuntu 24.04** verification hosts run the full Flex+Bison+`llc` pipeline; final release: **PASS=232** (clean + ASan).
