@@ -1,0 +1,24 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# Symbols
+function int add(int, int) scope=0 defined=true @1:1
+function int main(void) scope=0 defined=true @1:1
+param int a scope=1 @1:1
+param int b scope=1 @1:1
+local int sum scope=2 @1:1
+local int i scope=3 @1:1

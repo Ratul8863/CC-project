@@ -1,0 +1,61 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# C Minor Student IR
+func int @add(a.p1, b.p2) {
+entry:
+  alloca %a.p1
+  store arg0 -> %a.p1
+  alloca %b.p2
+  store arg1 -> %b.p2
+  t1 = load %a.p1
+  t2 = load %b.p2
+  t3 = add t1, t2
+  ret t3
+}
+func int @main(void) {
+  locals: sum.1, i.2
+entry:
+  alloca %sum.1
+  store 0 -> %sum.1
+  alloca %i.2
+  store 1 -> %i.2
+  jmp for.cond1
+for.cond1:
+  t1 = load %i.2
+  t2 = sle t1, 5
+  br t2, for.body2, for.end4
+for.body2:
+  t3 = load %sum.1
+  t4 = load %i.2
+  t5 = call @add(t3, t4)
+  store t5 -> %sum.1
+  jmp for.step3
+for.step3:
+  t6 = load %i.2
+  t7 = add t6, 1
+  store t7 -> %i.2
+  jmp for.cond1
+for.end4:
+  t8 = load %sum.1
+  t9 = ne t8, 15
+  br t9, if.then5, if.join7
+if.then5:
+  ret 1
+if.join7:
+  ret 0
+}

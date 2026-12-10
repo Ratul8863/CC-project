@@ -1,0 +1,14 @@
+compiler/build/
+compiler/generated/
+compiler/obj/
+__pycache__/
+*.o
+*.obj
+*.exe
+*.s
+*.ll
+cminorcc
+outputs/demo/complete_demo
+outputs/demo/*.o
+.DS_Store
+*.tmp
