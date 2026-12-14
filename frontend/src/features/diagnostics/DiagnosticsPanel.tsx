@@ -41,27 +41,17 @@ export function DiagnosticsPanel({
         )}
         {result?.execution && (
           <div className="p-3 border-t border-line font-mono whitespace-pre-wrap bg-[var(--surface-2)]/40">
-            <div className="text-muted mb-1">Execution</div>
+            <div className="text-muted mb-1">Execution summary</div>
             <div>
-              exit={result.execution.exitCode} timedOut={String(result.execution.timedOut)} duration=
-              {result.execution.durationMs}ms
+              outcome={result.execution.outcome ?? '—'} · exit=
+              {result.execution.exitCode ?? '—'} · signal={result.execution.signal ?? '—'} · timedOut=
+              {String(result.execution.timedOut)}
+              {result.execution.cancelled ? ' · cancelled' : ''}
+              {result.execution.truncated ? ' · truncated' : ''} · {result.execution.durationMs}ms
             </div>
-            {result.execution.stdout ? (
-              <div className="mt-2">
-                stdout:
-                {'\n'}
-                {result.execution.stdout}
-              </div>
-            ) : (
-              <div className="mt-2 text-muted">stdout: (empty — C Minor has no printf)</div>
-            )}
-            {result.execution.stderr ? (
-              <div className="mt-2">
-                stderr:
-                {'\n'}
-                {result.execution.stderr}
-              </div>
-            ) : null}
+            <div className="mt-2 text-muted text-[11px]">
+              Full stdout/stderr live in the Execution tab. Exit codes are not printed as program output.
+            </div>
           </div>
         )}
       </div>

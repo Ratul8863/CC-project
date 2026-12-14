@@ -32,6 +32,41 @@ export interface AstNode {
   depth: number;
 }
 
+export type ExecutionOutcome =
+  | 'finished'
+  | 'timeout'
+  | 'cancelled'
+  | 'spawn_error'
+  | 'signaled';
+
+export interface ExecutionInfo {
+  exitCode: number | null;
+  signal: string | null;
+  timedOut: boolean;
+  cancelled?: boolean;
+  truncated?: boolean;
+  durationMs: number;
+  stdout: string;
+  stderr: string;
+  outcome?: ExecutionOutcome;
+}
+
+export interface PipelineTimings {
+  frontendMs: number | null;
+  llvmMs: number | null;
+  assemblyMs: number | null;
+  objectMs: number | null;
+  linkMs: number | null;
+  runMs: number | null;
+  totalMs: number;
+}
+
+export interface LanguageNotes {
+  stdoutSupported: boolean;
+  stdinSupported: boolean;
+  ioNote: string;
+}
+
 export interface CompileResult {
   jobId: string;
   sourceHash: string;
@@ -42,6 +77,7 @@ export interface CompileResult {
   durationMs: number;
   compilerExit: number | null;
   runtimeExit: number | null;
+  timings?: PipelineTimings;
   stages: Record<string, StageInfo>;
   tokens: TokenRow[];
   ast: {
@@ -75,19 +111,16 @@ export interface CompileResult {
   assembly: string | null;
   diagnostics: Diagnostic[];
   artifacts: Array<{ type: string; name: string; size: number; available: boolean }>;
-  execution: {
-    exitCode: number | null;
-    signal: string | null;
-    timedOut: boolean;
-    durationMs: number;
-    stdout: string;
-    stderr: string;
-  } | null;
+  execution: ExecutionInfo | null;
+  languageNotes?: LanguageNotes | null;
+  logs?: { stderr?: string };
 }
 
 export interface ApiEnvelope<T> {
   ok: boolean;
   result?: T;
+  cancelled?: boolean;
+  requestCompleted?: boolean;
   error?: { code: string; message: string };
   [key: string]: unknown;
 }

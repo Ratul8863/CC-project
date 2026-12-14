@@ -8,7 +8,9 @@ const STAGES: { key: string; label: string; short: string; tab: string }[] = [
   { key: 'student_ir', label: 'Student IR', short: 'IR', tab: 'ir' },
   { key: 'llvm_ir', label: 'LLVM', short: 'LLVM', tab: 'llvm' },
   { key: 'assembly', label: 'Assembly', short: 'Asm', tab: 'asm' },
+  { key: 'object', label: 'Object', short: 'Obj', tab: 'exec' },
   { key: 'executable', label: 'Executable', short: 'Exe', tab: 'exec' },
+  { key: 'run', label: 'Run', short: 'Run', tab: 'exec' },
 ];
 
 function tone(status?: string) {

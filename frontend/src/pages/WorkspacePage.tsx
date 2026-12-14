@@ -25,6 +25,7 @@ import { IrViewer } from '../features/ir/IrViewer';
 import { CfgViewer } from '../features/cfg/CfgViewer';
 import { CodeArtifactViewer } from '../features/ir/CodeArtifactViewer';
 import { DiagnosticsPanel } from '../features/diagnostics/DiagnosticsPanel';
+import { ExecutionPanel } from '../features/execution/ExecutionPanel';
 import { SplitPane } from '../components/SplitPane';
 import { useTheme } from '../hooks/useTheme';
 
@@ -61,6 +62,7 @@ export function WorkspacePage() {
   const [reveal, setReveal] = useState<{ line: number; column: number } | null>(null);
   const [mobilePane, setMobilePane] = useState<MobilePane>('editor');
   const [diagOpen, setDiagOpen] = useState(true);
+  const [clientCancelled, setClientCancelled] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -86,19 +88,41 @@ export function WorkspacePage() {
     abortRef.current = ac;
     setBusy(kind);
     setError(null);
+    setClientCancelled(false);
     try {
       const fn = api[kind];
       const res = await fn(source, ac.signal);
       if (!res.result) throw new Error('Missing result');
       setResult(res.result);
       setCompiledSource(source);
-      if (kind === 'analyze' || kind === 'compile' || kind === 'run') {
+      setDiagOpen(true);
+      setMobilePane('output');
+      if (kind === 'check') {
+        // Diagnostics are the primary Check view.
+      } else if (kind === 'analyze') {
         setTab('tokens');
-        setMobilePane('output');
+      } else if (kind === 'compile') {
+        const failed =
+          res.result.status === 'compile_error' || res.result.status === 'link_error';
+        setTab(failed ? 'exec' : res.result.llvmIr ? 'llvm' : 'asm');
+      } else if (kind === 'run') {
+        setTab('exec');
       }
     } catch (e) {
-      if ((e as Error).name === 'AbortError') return;
+      if ((e as Error).name === 'AbortError') {
+        // Abort closes the HTTP request; backend kills only this job's tracked processes.
+        setClientCancelled(true);
+        if (kind === 'run' || kind === 'compile') {
+          setTab('exec');
+          setMobilePane('output');
+        }
+        return;
+      }
       setError((e as Error).message || 'Request failed');
+      if (kind === 'run' || kind === 'compile') {
+        setTab('exec');
+        setMobilePane('output');
+      }
     } finally {
       setBusy(null);
     }
@@ -192,26 +216,14 @@ export function WorkspacePage() {
           />
         )}
         {tab === 'exec' && (
-          <div className="p-4 sm:p-5 space-y-3">
-            <div className="grid grid-cols-2 gap-2.5">
-              {[
-                ['Status', result?.status || '—'],
-                ['Object', result?.stages.object?.status || '—'],
-                ['Executable', result?.stages.executable?.status || '—'],
-                ['Run', result?.stages.run?.status || '—'],
-                ['Compiler exit', String(result?.compilerExit ?? '—')],
-                ['Runtime exit', String(result?.runtimeExit ?? '—')],
-              ].map(([k, v]) => (
-                <div key={k} className="rounded-xl border border-line bg-surface p-3 shadow-panel">
-                  <div className="text-[10px] uppercase tracking-[0.12em] text-muted font-semibold">{k}</div>
-                  <div className="font-mono text-sm mt-1.5">{v}</div>
-                </div>
-              ))}
-            </div>
-            <p className="text-muted text-xs leading-relaxed">
-              Compiler success is independent of program exit status. C Minor has no I/O builtins.
-            </p>
-          </div>
+          <ExecutionPanel
+            result={result}
+            busy={busy}
+            networkError={error}
+            isStale={isStale}
+            clientCancelled={clientCancelled}
+            runTimeoutMs={5000}
+          />
         )}
       </div>
     </section>

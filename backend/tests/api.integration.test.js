@@ -133,5 +133,64 @@ describe('API integration', () => {
     assert.equal(early.status, 200);
     assert.equal(early.body.result.compilerExit, 0);
     assert.equal(early.body.result.runtimeExit, 1);
+    // Non-zero program exit is still a successful pipeline (`ok`), not a crash.
+    assert.equal(early.body.ok, true);
+    assert.equal(early.body.result.status, 'ok');
+    assert.equal(early.body.result.execution.outcome, 'finished');
+    assert.equal(early.body.result.execution.stdout, '');
+    assert.ok(early.body.result.timings);
+    assert.ok(early.body.result.languageNotes);
+    assert.equal(early.body.result.languageNotes.stdoutSupported, false);
+
+    const syntax = await request(server, 'POST', '/api/compiler/run', {
+      source: 'int main(void) { return 0\n',
+    });
+    assert.equal(syntax.status, 200);
+    assert.equal(syntax.body.ok, false);
+    assert.equal(syntax.body.result.status, 'compile_error');
+    assert.equal(syntax.body.result.stages.run.status, 'skipped');
+    assert.equal(syntax.body.result.execution, null);
+
+    const infinite = await request(server, 'POST', '/api/compiler/run', {
+      source: 'int main(void) { while (1) { } return 0; }\n',
+    });
+    assert.equal(infinite.status, 200);
+    assert.equal(infinite.body.ok, false);
+    assert.equal(infinite.body.result.status, 'run_timeout');
+    assert.equal(infinite.body.result.execution.timedOut, true);
+    assert.equal(infinite.body.result.execution.outcome, 'timeout');
+
+    // Consecutive runs must not leak stale job ids / exit codes across requests.
+    const zero = await request(server, 'POST', '/api/compiler/run', {
+      source: 'int main(void) { return 0; }\n',
+    });
+    const nonzero = await request(server, 'POST', '/api/compiler/run', {
+      source: 'int main(void) { return 7; }\n',
+    });
+    assert.equal(zero.body.result.runtimeExit, 0);
+    assert.equal(nonzero.body.result.runtimeExit, 7);
+    assert.notEqual(zero.body.result.jobId, nonzero.body.result.jobId);
+
+    assert.ok(caps.body.languageNotes);
+    assert.equal(caps.body.languageNotes.stdoutSupported, false);
+  });
+
+  it('process tracker cancels only registered children', async () => {
+    const { createProcessTracker } = await import('../src/compiler/processTracker.js');
+    const tracker = createProcessTracker();
+    let killed = 0;
+    const fake = {
+      kill() {
+        killed += 1;
+      },
+      once() {},
+    };
+    tracker.add(fake);
+    tracker.cancel('test');
+    assert.equal(tracker.cancelled, true);
+    assert.equal(killed, 1);
+    // Second cancel is idempotent and must not throw.
+    tracker.cancel('again');
+    assert.equal(killed, 1);
   });
 });

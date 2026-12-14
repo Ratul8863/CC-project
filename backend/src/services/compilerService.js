@@ -3,6 +3,7 @@ import path from 'node:path';
 import { v4 as uuidv4 } from 'uuid';
 import { config } from '../config/index.js';
 import { runCminorcc, runGcc, runProcess } from '../compiler/processAdapter.js';
+import { createProcessTracker } from '../compiler/processTracker.js';
 import { parseDiagnostics } from '../compiler/parsers/diagnostics.js';
 import { parseTokens } from '../compiler/parsers/tokens.js';
 import { parseAst } from '../compiler/parsers/ast.js';
@@ -248,8 +249,24 @@ export async function getTestsSummary() {
   };
 }
 
-async function dumpStage(srcPath, flag, cwd) {
-  return runCminorcc([flag, srcPath], { cwd, timeoutMs: config.compileTimeoutMs });
+async function dumpStage(srcPath, flag, cwd, tracker) {
+  return runCminorcc([flag, srcPath], {
+    cwd,
+    timeoutMs: config.compileTimeoutMs,
+    tracker,
+  });
+}
+
+function emptyTimings() {
+  return {
+    frontendMs: null,
+    llvmMs: null,
+    assemblyMs: null,
+    objectMs: null,
+    linkMs: null,
+    runMs: null,
+    totalMs: 0,
+  };
 }
 
 function baseJob(source) {
@@ -265,6 +282,7 @@ function baseJob(source) {
     durationMs: 0,
     compilerExit: null,
     runtimeExit: null,
+    timings: emptyTimings(),
     stages: {
       source: stageRecord(STAGE.passed),
       lexical: stageRecord(STAGE.pending),
@@ -287,7 +305,33 @@ function baseJob(source) {
     diagnostics: [],
     artifacts: [],
     logs: { stdout: '', stderr: '' },
+    execution: null,
+    languageNotes: {
+      stdoutSupported: false,
+      stdinSupported: false,
+      ioNote:
+        'C Minor has no printf/scanf or other I/O builtins. Programs communicate results via the process exit code from main.',
+    },
   };
+}
+
+function markCancelled(job, timings, started) {
+  job.status = 'cancelled';
+  job.stages.run = stageRecord(STAGE.failed, { error: 'CANCELLED' });
+  job.execution = {
+    exitCode: null,
+    signal: 'SIGKILL',
+    timedOut: false,
+    cancelled: true,
+    truncated: false,
+    durationMs: timings.runMs || 0,
+    stdout: job.execution?.stdout || '',
+    stderr: job.execution?.stderr || '',
+    outcome: 'cancelled',
+  };
+  job.durationMs = Date.now() - started;
+  job.timings.totalMs = job.durationMs;
+  return job;
 }
 
 export async function checkSource(source) {
@@ -540,17 +584,19 @@ export async function compileSource(source, { emitExecutable = true } = {}) {
   });
 }
 
-async function analyzeSourceInner(job, srcPath, dir) {
-  const check = await runCminorcc(['--check', srcPath], { cwd: dir });
+async function analyzeSourceInner(job, srcPath, dir, tracker) {
+  const check = await runCminorcc(['--check', srcPath], { cwd: dir, tracker });
   job.diagnostics = parseDiagnostics(check.stderr);
   job.compilerExit = check.exitCode;
   job.logs.stderr += check.stderr || '';
+  if (tracker?.cancelled) return false;
   if (check.spawnError) {
     job.status = 'infrastructure_error';
     return false;
   }
 
-  const tok = await dumpStage(srcPath, '--dump-tokens', dir);
+  const tok = await dumpStage(srcPath, '--dump-tokens', dir, tracker);
+  if (tracker?.cancelled) return false;
   if (tok.exitCode === 0) {
     job.tokens = parseTokens(tok.stdout);
     job.stages.lexical = stageRecord(STAGE.passed, { tokenCount: job.tokens.length });
@@ -565,15 +611,18 @@ async function analyzeSourceInner(job, srcPath, dir) {
     return false;
   }
 
-  const astDump = await dumpStage(srcPath, '--dump-ast', dir);
+  const astDump = await dumpStage(srcPath, '--dump-ast', dir, tracker);
+  if (tracker?.cancelled) return false;
   job.ast = astDump.exitCode === 0 ? parseAst(astDump.stdout) : null;
   job.stages.syntax = stageRecord(astDump.exitCode === 0 ? STAGE.passed : STAGE.failed);
 
-  const symDump = await dumpStage(srcPath, '--dump-symbols', dir);
+  const symDump = await dumpStage(srcPath, '--dump-symbols', dir, tracker);
+  if (tracker?.cancelled) return false;
   job.symbols = symDump.exitCode === 0 ? parseSymbols(symDump.stdout) : [];
   job.stages.semantic = stageRecord(symDump.exitCode === 0 ? STAGE.passed : STAGE.failed);
 
-  const irDump = await dumpStage(srcPath, '--dump-ir', dir);
+  const irDump = await dumpStage(srcPath, '--dump-ir', dir, tracker);
+  if (tracker?.cancelled) return false;
   if (irDump.exitCode === 0) {
     const parsed = parseStudentIr(irDump.stdout);
     job.studentIr = parsed;
@@ -598,22 +647,32 @@ function skipBackend(job, failedStage) {
   }
 }
 
-export async function runSource(source) {
+export async function runSource(source, { tracker } = {}) {
   if (!config.allowNativeRun) {
     throw new AppError('Native execution is disabled', { status: 403, code: 'RUN_DISABLED' });
   }
-  // compileSource already holds a concurrency slot end-to-end; run inline after link.
   validateSource(source);
+  const procTracker = tracker || createProcessTracker();
+
   return withConcurrency(async () => {
     await ensureJobsRoot();
     const job = baseJob(source);
     const dir = jobDir(job.jobId);
     const srcPath = await writeJobSource(dir, source);
     const started = Date.now();
+    const timings = job.timings;
+    setJob(job.jobId, job);
 
-    const okFront = await analyzeSourceInner(job, srcPath, dir);
+    const tFront = Date.now();
+    const okFront = await analyzeSourceInner(job, srcPath, dir, procTracker);
+    timings.frontendMs = Date.now() - tFront;
+    if (procTracker.cancelled) {
+      setJob(job.jobId, markCancelled(job, timings, started));
+      return job;
+    }
     if (!okFront) {
       job.durationMs = Date.now() - started;
+      timings.totalMs = job.durationMs;
       setJob(job.jobId, job);
       return job;
     }
@@ -624,7 +683,16 @@ export async function runSource(source) {
     const exePath = path.join(dir, 'program');
 
     job.stages.llvm_ir = stageRecord(STAGE.running);
-    const ll = await runCminorcc(['--emit-backend-ir', srcPath, '-o', llPath], { cwd: dir });
+    const tLl = Date.now();
+    const ll = await runCminorcc(['--emit-backend-ir', srcPath, '-o', llPath], {
+      cwd: dir,
+      tracker: procTracker,
+    });
+    timings.llvmMs = Date.now() - tLl;
+    if (procTracker.cancelled) {
+      setJob(job.jobId, markCancelled(job, timings, started));
+      return job;
+    }
     if (ll.exitCode !== 0 || ll.spawnError) {
       job.stages.llvm_ir = stageRecord(STAGE.failed);
       job.diagnostics.push(...parseDiagnostics(ll.stderr));
@@ -632,6 +700,7 @@ export async function runSource(source) {
       job.status = ll.spawnError ? 'infrastructure_error' : 'compile_error';
       job.compilerExit = ll.exitCode;
       job.durationMs = Date.now() - started;
+      timings.totalMs = job.durationMs;
       setJob(job.jobId, job);
       return job;
     }
@@ -640,8 +709,14 @@ export async function runSource(source) {
     job.artifacts.push(await fileMeta(llPath, 'llvm_ir'));
 
     job.stages.assembly = stageRecord(STAGE.running);
-    const asm = await runCminorcc([srcPath, '-o', sPath], { cwd: dir });
+    const tAsm = Date.now();
+    const asm = await runCminorcc([srcPath, '-o', sPath], { cwd: dir, tracker: procTracker });
+    timings.assemblyMs = Date.now() - tAsm;
     job.compilerExit = asm.exitCode;
+    if (procTracker.cancelled) {
+      setJob(job.jobId, markCancelled(job, timings, started));
+      return job;
+    }
     if (asm.exitCode !== 0 || asm.spawnError) {
       job.stages.assembly = stageRecord(STAGE.failed);
       job.diagnostics.push(...parseDiagnostics(asm.stderr));
@@ -649,6 +724,7 @@ export async function runSource(source) {
       skipBackend(job, 'assembly');
       job.status = asm.spawnError ? 'infrastructure_error' : 'compile_error';
       job.durationMs = Date.now() - started;
+      timings.totalMs = job.durationMs;
       setJob(job.jobId, job);
       return job;
     }
@@ -656,25 +732,41 @@ export async function runSource(source) {
     job.stages.assembly = stageRecord(STAGE.passed);
     job.artifacts.push(await fileMeta(sPath, 'assembly'));
 
-    const obj = await runGcc(['-c', sPath, '-o', oPath], { cwd: dir });
+    job.stages.object = stageRecord(STAGE.running);
+    const tObj = Date.now();
+    const obj = await runGcc(['-c', sPath, '-o', oPath], { cwd: dir, tracker: procTracker });
+    timings.objectMs = Date.now() - tObj;
+    if (procTracker.cancelled) {
+      setJob(job.jobId, markCancelled(job, timings, started));
+      return job;
+    }
     if (obj.exitCode !== 0 || obj.spawnError) {
       job.stages.object = stageRecord(STAGE.failed, { error: obj.stderr || obj.error });
       job.stages.executable = stageRecord(STAGE.skipped);
       job.stages.run = stageRecord(STAGE.skipped);
       job.status = 'link_error';
       job.durationMs = Date.now() - started;
+      timings.totalMs = job.durationMs;
       setJob(job.jobId, job);
       return job;
     }
     job.stages.object = stageRecord(STAGE.passed);
     job.artifacts.push(await fileMeta(oPath, 'object'));
 
-    const link = await runGcc(['-no-pie', oPath, '-o', exePath], { cwd: dir });
+    job.stages.executable = stageRecord(STAGE.running);
+    const tLink = Date.now();
+    const link = await runGcc(['-no-pie', oPath, '-o', exePath], { cwd: dir, tracker: procTracker });
+    timings.linkMs = Date.now() - tLink;
+    if (procTracker.cancelled) {
+      setJob(job.jobId, markCancelled(job, timings, started));
+      return job;
+    }
     if (link.exitCode !== 0 || link.spawnError) {
       job.stages.executable = stageRecord(STAGE.failed, { error: link.stderr || link.error });
       job.stages.run = stageRecord(STAGE.skipped);
       job.status = 'link_error';
       job.durationMs = Date.now() - started;
+      timings.totalMs = job.durationMs;
       setJob(job.jobId, job);
       return job;
     }
@@ -682,30 +774,54 @@ export async function runSource(source) {
     job.artifacts.push(await fileMeta(exePath, 'executable'));
 
     job.stages.run = stageRecord(STAGE.running);
+    const tRun = Date.now();
     const run = await runProcess(exePath, [], {
       cwd: dir,
       timeoutMs: config.runTimeoutMs,
+      tracker: procTracker,
     });
+    timings.runMs = Date.now() - tRun;
     job.runtimeExit = run.exitCode;
     job.execution = {
       exitCode: run.exitCode,
       signal: run.signal,
       timedOut: run.timedOut,
+      cancelled: Boolean(run.cancelled),
+      truncated: Boolean(run.truncated),
       durationMs: run.durationMs,
       stdout: run.stdout || '',
       stderr: run.stderr || '',
+      outcome: run.timedOut
+        ? 'timeout'
+        : run.cancelled
+          ? 'cancelled'
+          : run.spawnError
+            ? 'spawn_error'
+            : run.signal && run.exitCode == null
+              ? 'signaled'
+              : 'finished',
     };
+
     if (run.timedOut) {
       job.stages.run = stageRecord(STAGE.failed, { error: 'TIMEOUT' });
       job.status = 'run_timeout';
+    } else if (run.cancelled) {
+      job.stages.run = stageRecord(STAGE.failed, { error: 'CANCELLED' });
+      job.status = 'cancelled';
     } else if (run.spawnError) {
       job.stages.run = stageRecord(STAGE.failed, { error: run.error });
       job.status = 'run_error';
+    } else if (run.signal && run.exitCode == null) {
+      // Terminated by signal (e.g. SIGSEGV) — distinct from a non-zero program return.
+      job.stages.run = stageRecord(STAGE.failed, { error: run.signal });
+      job.status = 'run_error';
     } else {
+      // Process finished; non-zero exit is a valid C Minor program result, not a crash.
       job.stages.run = stageRecord(STAGE.passed);
       job.status = 'ok';
     }
     job.durationMs = Date.now() - started;
+    timings.totalMs = job.durationMs;
     setJob(job.jobId, job);
     return job;
   });
@@ -756,6 +872,7 @@ export function publicJobView(job) {
     durationMs: job.durationMs,
     compilerExit: job.compilerExit,
     runtimeExit: job.runtimeExit,
+    timings: job.timings || emptyTimings(),
     stages: job.stages,
     tokens: job.tokens,
     ast: job.ast,
@@ -773,9 +890,11 @@ export function publicJobView(job) {
     diagnostics: job.diagnostics,
     artifacts: job.artifacts,
     execution: job.execution || null,
+    languageNotes: job.languageNotes || null,
     logs: {
       stderr: job.logs?.stderr || '',
-      // omit huge stdout dumps duplicated in structured fields
     },
   };
 }
+
+export { createProcessTracker };

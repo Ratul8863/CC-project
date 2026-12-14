@@ -19,8 +19,34 @@ All JSON errors: `{ "ok": false, "error": { "code", "message" } }`.
 
 ## Result object (selected fields)
 
-`jobId`, `sourceHash`, `status`, `durationMs`, `compilerExit`, `runtimeExit`, `stages`, `tokens`, `ast`, `symbols`, `studentIr`, `cfg`, `llvmIr`, `assembly`, `diagnostics`, `artifacts`, `execution`.
+`jobId`, `sourceHash`, `status`, `durationMs`, `compilerExit`, `runtimeExit`, `timings`, `stages`, `tokens`, `ast`, `symbols`, `studentIr`, `cfg`, `llvmIr`, `assembly`, `diagnostics`, `artifacts`, `execution`, `languageNotes`.
 
 Stage status values: `pending` | `running` | `passed` | `failed` | `skipped`.
 
-HTTP `200` with `ok: false` means the compiler ran and reported a language/compile error. HTTP `503` means infrastructure failure (missing binary, spawn error).
+### `timings` (run pipeline)
+
+Measured wall times in ms when the stage actually ran: `frontendMs`, `llvmMs`, `assemblyMs`, `objectMs`, `linkMs`, `runMs`, `totalMs`. Unrun stages remain `null` (never fabricated).
+
+### `execution`
+
+| Field | Meaning |
+|-------|---------|
+| `exitCode` | Native process exit code (`null` if signaled/cancelled before exit) |
+| `signal` | Termination signal when available (`SIGKILL` on cancel/timeout kill) |
+| `timedOut` | Runtime exceeded `RUN_TIMEOUT_MS` |
+| `cancelled` | Request-scoped cancellation (client disconnect / Stop) |
+| `truncated` | stdout/stderr hit `maxOutputBytes` |
+| `durationMs` | Native run duration only |
+| `stdout` / `stderr` | Captured process streams (C Minor has no I/O builtins; usually empty) |
+| `outcome` | `finished` \| `timeout` \| `cancelled` \| `spawn_error` \| `signaled` |
+
+### Semantics
+
+- HTTP `ok: true` on `/run` means the compile→link→run **pipeline** completed (`status: "ok"`). A non-zero **program** exit code is still `ok: true` with `execution.outcome: "finished"`.
+- `status: "compile_error"` / `"link_error"` → run stage is `skipped`; `execution` is `null`.
+- `status: "run_timeout"` / `"cancelled"` / `"run_error"` → pipeline did not succeed; `ok: false`.
+- HTTP `503` → infrastructure failure (missing binary, spawn error).
+
+### Cancellation
+
+Closing the HTTP request for `/api/compiler/run` (browser `AbortController`) cancels **only** that request’s registered child processes via a request-scoped process tracker. Unrelated concurrent jobs are not killed.

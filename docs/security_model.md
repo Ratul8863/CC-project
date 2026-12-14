@@ -10,6 +10,7 @@ C Minor Compiler Studio is intended for academic demos on a developer machine:
 - Job IDs constrained; artifact paths reject traversal
 - Process spawning never uses a shell
 - Temporary job directories with TTL cleanup
+- Request-scoped process tracker on `/api/compiler/run`: client disconnect / Stop aborts only that job’s registered children (`SIGKILL`), not unrelated concurrent jobs
 
 ## Explicit non-goals
 

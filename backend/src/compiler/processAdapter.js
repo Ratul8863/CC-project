@@ -11,6 +11,7 @@ export function runProcess(executable, args, options = {}) {
     maxOutputBytes = config.maxOutputBytes,
     env = process.env,
     input,
+    tracker,
   } = options;
 
   const started = Date.now();
@@ -23,6 +24,25 @@ export function runProcess(executable, args, options = {}) {
     let stderrBytes = 0;
     let timedOut = false;
     let truncated = false;
+    let cancelled = false;
+
+    if (tracker?.cancelled) {
+      resolve({
+        ok: false,
+        exitCode: null,
+        signal: null,
+        error: 'CANCELLED',
+        spawnError: false,
+        stdout: '',
+        stderr: '',
+        durationMs: 0,
+        timedOut: false,
+        truncated: false,
+        cancelled: true,
+        argv: [executable, ...args],
+      });
+      return;
+    }
 
     const child = spawn(executable, args, {
       cwd,
@@ -30,6 +50,8 @@ export function runProcess(executable, args, options = {}) {
       shell: false,
       windowsHide: true,
     });
+
+    tracker?.add(child);
 
     const timer = setTimeout(() => {
       timedOut = true;
@@ -68,6 +90,7 @@ export function runProcess(executable, args, options = {}) {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      tracker?.remove(child);
       resolve({
         ...payload,
         stdout,
@@ -75,6 +98,7 @@ export function runProcess(executable, args, options = {}) {
         durationMs: Date.now() - started,
         timedOut,
         truncated,
+        cancelled: cancelled || Boolean(tracker?.cancelled && !timedOut),
         argv: [executable, ...args],
       });
     };
@@ -90,11 +114,14 @@ export function runProcess(executable, args, options = {}) {
     });
 
     child.on('close', (code, signal) => {
+      if (tracker?.cancelled && !timedOut) {
+        cancelled = true;
+      }
       finish({
-        ok: !timedOut && code === 0,
+        ok: !timedOut && !cancelled && code === 0,
         exitCode: code,
         signal,
-        error: timedOut ? 'TIMEOUT' : null,
+        error: timedOut ? 'TIMEOUT' : cancelled ? 'CANCELLED' : null,
         spawnError: false,
       });
     });
