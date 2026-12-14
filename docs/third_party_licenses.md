@@ -13,6 +13,7 @@ student-generated LLVM IR to assembly, and assemble/link the generated `.s`/`.o`
 | GNU Flex | 2.6.4 | BSD-2-Clause | Generates the scanner from student-authored `compiler/src/lexer.l` |
 | GNU Bison | 3.8.2 | GPL-3.0-or-later; generated parsers fall under the Bison special exception | Generates the parser from student-authored `compiler/src/parser.y` |
 | LLVM (`llc`, `opt` for verification) | 20.1.8 | Apache-2.0 (WITH LLVM-exception upstream) | Native backend: student `.ll` to `.s`; `opt -passes=verify` in tests |
+| Clang | 23.1.6 (Alpine); 22.1.8 (MSYS2) | Apache-2.0 WITH LLVM-exception | Test-only: UB oracle in `scripts/srs_conformance_checks.py` (CM-VER-005) and Windows assemble/link; never compiles C Minor for the product |
 | GCC | 15.2.0 | GPL-2.0-or-later AND LGPL-2.1-or-later (runtime: GCC Runtime Library Exception) | Builds `cminorcc`; assembles/links generated `.s`/`.o` only |
 | GNU Binutils | 2.45.1 | GPL-2.0-or-later AND LGPL-2.1-or-later AND BSD-3-Clause | Assembler and linker |
 | GNU Make | 4.4.1 | GPL-3.0-or-later | Build |

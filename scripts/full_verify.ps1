@@ -7,7 +7,8 @@
     powershell -ExecutionPolicy Bypass -File scripts\full_verify.ps1 -CminorOnly      # before C17 is integrated
     powershell -ExecutionPolicy Bypass -File scripts\full_verify.ps1 -Skip api,unit
 
-  Sections: linux (Docker reference build + suite + SRS probe + demo + C Minor goldens + C17 runner),
+  Sections: linux (Docker reference build + suite + SRS probe + demo + C Minor goldens + C17 runner
+            + SRS conformance checks),
             windows (native MinGW build + smoke), unit (backend npm test, frontend tsc/vitest/build),
             api (backend on -Port, feature test, parallel stress, leftover-container check).
   Prints a summary table; exit code 0 only if nothing FAILED. SKIPPED steps do not fail the run.
@@ -110,7 +111,7 @@ if ($Skip -notcontains 'linux') {
       if ($line -match '^STEP (\S+) (PASS|FAIL|SKIPPED) ?(.*)$') {
         Add-Result 'linux' $Matches[1] $Matches[2] $Matches[3].Trim()
         $steps++
-      } elseif ($line -match '^\s+(FAIL|golden diff)') {
+      } elseif ($line -match '^\s+(FAIL|golden diff|conformance:|fail:)') {
         Write-Host ('      ' + $line.Trim()) -ForegroundColor DarkRed
       }
     }
@@ -138,6 +139,12 @@ if ($Skip -notcontains 'windows') {
   if (Test-Path $cc) {
     $r = Invoke-Native $cc @('--check', 'examples/factorial.cm')
     if ($r.Code -eq 0) { Add-Result 'windows' 'cminor_check' 'PASS' 'factorial.cm --check exit 0' } else { Add-Result 'windows' 'cminor_check' 'FAIL' $r.Err.Trim() }
+    if ($Python) {
+      # EXT-009 needs the git history, which the Linux container copy excludes.
+      $r = Invoke-Native $Python @('scripts/srs_conformance_checks.py', '--only', 'EXT-009') $Root 300
+      $line = ($r.Out -split "`n" | Where-Object { $_ -match '^(PASS|FAIL) EXT-009' } | Select-Object -First 1)
+      if ($r.Code -eq 0) { Add-Result 'windows' 'srs_conformance_ext009' 'PASS' "$line".Trim() } else { Add-Result 'windows' 'srs_conformance_ext009' 'FAIL' "$line".Trim() }
+    }
     $r = Invoke-Native $cc @('--capabilities')
     if ($r.Code -eq 0 -and $r.Out -match 'C Minor 1.0' -and $r.Out -match 'excluded:') { Add-Result 'windows' 'capabilities' 'PASS' 'C Minor 1.0, exclusions listed' } else { Add-Result 'windows' 'capabilities' 'FAIL' ("exit " + $r.Code) }
     if (Test-Path $clang) {

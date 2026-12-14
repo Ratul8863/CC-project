@@ -49,6 +49,12 @@ def neg(rid, src, cat):
     rec(rid, rc == 1 and hit, f"expect {cat}; rc={rc} :: {e.strip().splitlines()[0][:150] if e.strip() else '(no diag)'}")
 
 def pos(rid, src, expect_exit=0):
+    # Optional: record each execution case for the CM-VER-005 UB check (scripts/srs_conformance_checks.py).
+    manifest = os.environ.get("CM_EXEC_MANIFEST")
+    if manifest:
+        import json
+        with open(manifest, "a", encoding="utf-8") as mf:
+            mf.write(json.dumps({"rid": rid, "src": src, "expect": expect_exit}) + "\n")
     k, rc, msg = run(src)
     rec(rid, k == "run" and rc == expect_exit, f"stage={k} rc={rc} {msg}")
 
