@@ -15,5 +15,6 @@ max_expr_nesting: 16
 max_locals_per_block: 64
 max_line_chars: 2048
 max_functions: 32
-optional_extensions: none
+optional_extensions: c17 (--lang=c17; Extended C mode, off by default); c17-optimizer (--opt/-O1/--dump-opt-ir, --lang=c17 only)
+languages: cminor c17
 excluded: char bool unsigned float double pointers arrays structs unions enums globals typedef; hex/octal/binary/float/suffixed/string/char literals; ++ -- compound-assignment bitwise shifts ?: casts comma; do-while switch case goto labels; variadics function-pointers external-library-calls separate-translation-units; preprocessing line-splicing
