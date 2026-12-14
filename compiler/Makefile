@@ -34,7 +34,17 @@ COMMON_SRCS = \
 	$(SRC_DIR)/backend.c \
 	$(SRC_DIR)/compiler.c \
 	$(SRC_DIR)/driver.c \
-	$(SRC_DIR)/main.c
+	$(SRC_DIR)/main.c \
+	$(SRC_DIR)/c17/c17_lex.c \
+	$(SRC_DIR)/c17/c17_pp.c \
+	$(SRC_DIR)/c17/c17_headers.c \
+	$(SRC_DIR)/c17/c17_type.c \
+	$(SRC_DIR)/c17/c17_parse.c \
+	$(SRC_DIR)/c17/c17_dump.c \
+	$(SRC_DIR)/c17/c17_sema.c \
+	$(SRC_DIR)/c17/c17_ir.c \
+	$(SRC_DIR)/c17/c17_llvm.c \
+	$(SRC_DIR)/c17/c17_driver.c
 
 ifeq ($(USE_FLEX_BISON),1)
   CPPFLAGS = -Iinclude -I$(GEN_DIR) -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1
@@ -58,6 +68,7 @@ $(BIN_DIR)/cminorcc: $(OBJS)
 	$(CC) $(CFLAGS) -o $@ $(OBJS) $(LDFLAGS)
 
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.c | $(OBJ_DIR)
+	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
 
 $(OBJ_DIR)/lex.yy.o: $(GEN_DIR)/lex.yy.c $(GEN_DIR)/parser.tab.h | $(OBJ_DIR)

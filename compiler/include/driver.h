@@ -35,6 +35,9 @@ typedef struct CompilerOptions {
 
   /* Reserved for SRS optional QBE path; implementation may ignore. */
   const char *backend; /* "llvm" */
+
+  /* Source language: "cminor" (SRS baseline, default) or "c17" (Extended C mode). */
+  const char *lang;
 } CompilerOptions;
 
 void compiler_options_init(CompilerOptions *opts);

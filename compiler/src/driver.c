@@ -5,6 +5,7 @@
 #include "driver.h"
 
 #include "backend.h"
+#include "c17/c17.h"
 #include "lexer.h"
 #include "parser.h"
 
@@ -31,7 +32,9 @@ static void usage(FILE *out) {
         "  --dump-ir               Print student IR\n"
         "  --emit-backend-ir       Emit LLVM IR text\n"
         "  -o, --output <path>     Output file\n"
-        "  --backend=llvm          Backend selection (llvm only)\n",
+        "  --backend=llvm          Backend selection (llvm only)\n"
+        "  --lang=cminor|c17       Source language: C Minor SRS baseline (default) or\n"
+        "                          Extended C mode (C17 subset, standard library)\n",
         out);
 }
 
@@ -41,6 +44,7 @@ void compiler_options_init(CompilerOptions *opts) {
   }
   memset(opts, 0, sizeof(*opts));
   opts->backend = "llvm";
+  opts->lang = "cminor";
 }
 
 static int stage_flag_count(const CompilerOptions *opts) {
@@ -105,6 +109,11 @@ int driver_parse_args(int argc, char **argv, CompilerOptions *opts) {
       if (strcmp(opts->backend, "llvm") != 0 && strcmp(opts->backend, "qbe") != 0) {
         return DRIVER_EXIT_USAGE;
       }
+    } else if (strncmp(arg, "--lang=", 7) == 0) {
+      opts->lang = arg + 7;
+      if (strcmp(opts->lang, "cminor") != 0 && strcmp(opts->lang, "c17") != 0) {
+        return DRIVER_EXIT_USAGE;
+      }
     } else if (arg[0] == '-') {
       return DRIVER_EXIT_USAGE;
     } else if (positional++ == 0) {
@@ -150,7 +159,8 @@ char *driver_capabilities_text(void) {
            "max_locals_per_block: %d\n"
            "max_line_chars: %d\n"
            "max_functions: %d\n"
-           "optional_extensions: none\n"
+           "optional_extensions: c17 (--lang=c17; Extended C mode, off by default)\n"
+           "languages: cminor c17\n"
            "excluded: char bool unsigned float double pointers arrays structs unions enums "
            "globals typedef; hex/octal/binary/float/suffixed/string/char literals; ++ -- "
            "compound-assignment bitwise shifts ?: casts comma; do-while switch case goto labels; "
@@ -231,6 +241,13 @@ int driver_run(const CompilerOptions *opts) {
     source_free(&source);
     diag_free(&bag);
     return DRIVER_EXIT_ERROR;
+  }
+
+  if (opts->lang && strcmp(opts->lang, "c17") == 0) {
+    int rc = c17_driver_run(opts, &source, &bag);
+    source_free(&source);
+    diag_free(&bag);
+    return rc;
   }
 
   if (source.length > CMINOR_MAX_SOURCE_BYTES) {
