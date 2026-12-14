@@ -62,17 +62,19 @@ export function runProcess(executable, args, options = {}) {
       }
     }, timeoutMs);
 
+    // Keep output up to the cap (partial chunk included), then keep draining the pipe.
     const append = (which, chunk) => {
-      const s = chunk.toString('utf8');
-      const bytes = Buffer.byteLength(s);
+      const used = which === 'out' ? stdoutBytes : stderrBytes;
+      const room = Math.max(0, maxOutputBytes - used);
+      const take = chunk.length <= room ? chunk : chunk.subarray(0, room);
+      if (take.length < chunk.length) truncated = true;
+      const s = take.toString('utf8');
       if (which === 'out') {
-        stdoutBytes += bytes;
-        if (stdoutBytes <= maxOutputBytes) stdout += s;
-        else truncated = true;
+        stdoutBytes += chunk.length;
+        stdout += s;
       } else {
-        stderrBytes += bytes;
-        if (stderrBytes <= maxOutputBytes) stderr += s;
-        else truncated = true;
+        stderrBytes += chunk.length;
+        stderr += s;
       }
     };
 

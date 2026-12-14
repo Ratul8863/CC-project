@@ -4,10 +4,14 @@
  *   function int add(int, int) scope=0 defined=true @1:1
  *   local int sum scope=2 @1:1
  *   param int a scope=1 @1:1
+ * Extended C (--lang=c17) adds kinds and compact (space-free) C types:
+ *   global unsigned_long counter scope=0 @2:15
+ *   typedef struct_Point Point scope=0 @3:3
+ *   enumconst int RED scope=0 @4:8
  */
 
 const SYM_RE =
-  /^(function|local|param)\s+(\S+)\s+(\S+)(?:\s+(.+?))?\s+scope=(\d+)(?:\s+defined=(true|false))?\s+@(\d+):(\d+)\s*$/;
+  /^(function|global|local|param|typedef|enumconst|struct|union|enum)\s+(\S+)\s+(\S+)(?:\s+(.+?))?\s+scope=(\d+)(?:\s+defined=(true|false))?\s+@(\d+):(\d+)\s*$/;
 
 export function parseSymbols(text) {
   const symbols = [];

@@ -13,6 +13,10 @@ function requireSource(req) {
   return source;
 }
 
+function requireLang(req) {
+  return compilerService.validateLang(req.body?.lang);
+}
+
 /**
  * Cancel only this request's tracked children when the client disconnects
  * before the response is finished. Does not affect other concurrent jobs.
@@ -24,10 +28,12 @@ function attachRequestCancel(req, res, tracker) {
       tracker.cancel('client_aborted');
     }
   };
-  req.on('close', onClose);
+  // Listen on the response: in current Node, req 'close' fires as soon as the request
+  // body has been consumed (before this handler runs), so it never signals a disconnect.
+  res.on('close', onClose);
   return () => {
     done = true;
-    req.off('close', onClose);
+    res.off('close', onClose);
   };
 }
 
@@ -37,17 +43,15 @@ export async function health(_req, res) {
   res.status(status).json({ ok: health.ok, ...health });
 }
 
-export async function capabilities(_req, res) {
-  const caps = await compilerService.getCapabilities();
+export async function capabilities(req, res) {
+  const lang = compilerService.validateLang(req.query?.lang);
+  const caps = await compilerService.getCapabilities(lang);
   res.json({
     ok: true,
     capabilities: caps,
-    languageNotes: {
-      stdoutSupported: false,
-      stdinSupported: false,
-      ioNote:
-        'C Minor has no printf/scanf or other I/O builtins. Programs communicate results via the process exit code from main.',
-    },
+    languages: compilerService.LANGS,
+    executor: caps.executor,
+    languageNotes: compilerService.languageNotes(lang),
   });
 }
 
@@ -63,31 +67,36 @@ export async function exampleById(req, res) {
 
 export async function check(req, res) {
   const source = requireSource(req);
-  const job = await compilerService.checkSource(source);
+  const lang = requireLang(req);
+  const job = await compilerService.checkSource(source, { lang });
   const status = job.status === 'infrastructure_error' ? 503 : 200;
   res.status(status).json({ ok: job.status === 'ok', result: compilerService.publicJobView(job) });
 }
 
 export async function analyze(req, res) {
   const source = requireSource(req);
-  const job = await compilerService.analyzeSource(source);
+  const lang = requireLang(req);
+  const job = await compilerService.analyzeSource(source, { lang });
   const status = job.status === 'infrastructure_error' ? 503 : 200;
   res.status(status).json({ ok: job.status === 'ok', result: compilerService.publicJobView(job) });
 }
 
 export async function compile(req, res) {
   const source = requireSource(req);
-  const job = await compilerService.compileSource(source);
+  const lang = requireLang(req);
+  const job = await compilerService.compileSource(source, { lang });
   const status = job.status === 'infrastructure_error' ? 503 : 200;
   res.status(status).json({ ok: job.status === 'ok', result: compilerService.publicJobView(job) });
 }
 
 export async function run(req, res) {
   const source = requireSource(req);
+  const lang = requireLang(req);
+  const stdin = compilerService.validateStdin(req.body?.stdin);
   const tracker = createProcessTracker();
   const detach = attachRequestCancel(req, res, tracker);
   try {
-    const job = await compilerService.runSource(source, { tracker });
+    const job = await compilerService.runSource(source, { tracker, lang, stdin });
     const status = job.status === 'infrastructure_error' ? 503 : 200;
     // `ok` = compile+link+run pipeline completed without infrastructure failure.
     // Program exit code is independent and lives on result.runtimeExit / execution.

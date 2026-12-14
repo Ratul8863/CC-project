@@ -8,12 +8,19 @@ export class AppError extends Error {
   }
 }
 
+// body-parser errors carry a `type` instead of an application code.
+const BODY_PARSER_CODES = {
+  'entity.too.large': 'PAYLOAD_TOO_LARGE',
+  'entity.parse.failed': 'INVALID_JSON',
+  'encoding.unsupported': 'UNSUPPORTED_ENCODING',
+};
+
 export function toErrorResponse(err) {
   const status = err.status || 500;
   const body = {
     ok: false,
     error: {
-      code: err.code || 'INTERNAL_ERROR',
+      code: err.code || BODY_PARSER_CODES[err.type] || 'INTERNAL_ERROR',
       message: status >= 500 ? 'Internal server error' : err.message,
     },
   };

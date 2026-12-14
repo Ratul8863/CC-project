@@ -1,5 +1,16 @@
 # Trusted local demonstration only — bound to localhost.
+#
+# `docker compose build runner` builds the per-job sandbox image (cminor-runner:local).
+# The backend started with `npm start` on the host uses it automatically when Docker
+# is running (see docs/security_model.md).
 services:
+  runner:
+    build:
+      context: .
+      dockerfile: Dockerfile.runner
+    image: cminor-runner:local
+    profiles: ["build-only"]
+
   studio:
     build:
       context: .
@@ -22,5 +33,11 @@ services:
       ALLOW_NATIVE_RUN: "true"
       TRUSTED_LOCAL_ONLY: "true"
       STUDIO_MODE: all
+      # The Studio container has no Docker CLI/socket, so it cannot start per-job sandbox
+      # containers. It compiles locally and runs programs inside its own container only
+      # because this whole stack is a localhost demo (see docs/security_model.md). For the
+      # sandboxed setup run the backend on the host with Docker available.
+      CMINOR_EXECUTOR: local
+      ALLOW_UNSANDBOXED_RUN: "true"
       NODE_ENV: production
     restart: unless-stopped

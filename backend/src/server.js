@@ -12,6 +12,12 @@ async function main() {
     console.log(
       `C Minor Compiler Studio API listening on http://${config.host}:${config.port} (trustedLocalOnly=${config.trustedLocalOnly})`,
     );
+    // eslint-disable-next-line no-console
+    console.log(
+      config.executor === 'docker'
+        ? `Executor: docker sandbox (image ${config.runnerImage}, ${config.sandbox.memoryMb} MiB, ${config.sandbox.cpus} CPU, ${config.sandbox.pids} PIDs, no network)`
+        : `Executor: local (${config.allowUnsandboxedRun ? 'UNSANDBOXED program execution enabled' : 'program execution disabled: Docker unavailable'})`,
+    );
   });
 
   const shutdown = () => {
