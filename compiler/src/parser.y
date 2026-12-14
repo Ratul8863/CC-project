@@ -128,6 +128,52 @@ static Stmt *stmt_wrap_block(Block *block) {
   return stmt;
 }
 
+/* Cleanup of semantic values Bison discards on syntax-error paths (see %destructor below). */
+static void free_local_decl(LocalDecl *d) {
+  if (!d) {
+    return;
+  }
+  free(d->name);
+  ast_free_expr(d->init);
+  free(d);
+}
+
+static void free_block_item(BlockItem *item) {
+  if (item->kind == BLOCK_LOCAL) {
+    free_local_decl(item->as.local);
+  } else {
+    ast_free_stmt(item->as.stmt);
+  }
+}
+
+static void free_block_bundle(BlockBundle *b) {
+  for (size_t i = 0; i < b->count; i++) {
+    free_block_item(&b->items[i]);
+  }
+  free(b->items);
+}
+
+static void free_param_bundle(ParamBundle *b) {
+  for (size_t i = 0; i < b->count; i++) {
+    free(b->items[i].name);
+  }
+  free(b->items);
+}
+
+static void free_external_bundle(ExternalBundle *b) {
+  for (size_t i = 0; i < b->count; i++) {
+    ast_free_external(&b->items[i]);
+  }
+  free(b->items);
+}
+
+static void free_expr_bundle(ExprBundle *b) {
+  for (size_t i = 0; i < b->count; i++) {
+    ast_free_expr(b->items[i]);
+  }
+  free(b->items);
+}
+
 /* Span of a grammar symbol from Bison's location tracking (%locations; set by the scanner). */
 #define LOC_SPAN(loc) \
   span_between(g_parse_path, (loc).first_line, (loc).first_column, (loc).last_line, (loc).last_column)
@@ -189,6 +235,25 @@ static void *g_unused_loc_helpers = NULL; /* keeps g_parse_line/col referenced *
 %type <args> arg_list_opt arg_list
 %type <for_init> for_init
 %type <expr> for_cond_opt for_update_opt
+
+/* Free values discarded during error recovery or on abort (they would otherwise leak).
+   <program> has no destructor: Bison discards the start symbol on success, and it is
+   owned by g_parse_program. */
+%destructor { free($$); } <sval>
+%destructor { ast_free_expr($$); } <expr>
+%destructor { ast_free_stmt($$); } <stmt>
+%destructor { ast_free_block($$); } <block>
+%destructor { free_local_decl($$); } <local>
+%destructor { ast_free_func_decl($$); } <func_decl>
+%destructor { ast_free_func_def($$); } <func_def>
+%destructor { free($$.name); } <param>
+%destructor { free_param_bundle(&$$); } <params>
+%destructor { free_block_item(&$$); } <block_item>
+%destructor { free_block_bundle(&$$); } <block_items>
+%destructor { ast_free_external(&$$); } <external>
+%destructor { free_external_bundle(&$$); } <externals>
+%destructor { free_expr_bundle(&$$); } <args>
+%destructor { free_local_decl($$.local); ast_free_expr($$.expr); } <for_init>
 
 %start program
 
