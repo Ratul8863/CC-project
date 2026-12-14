@@ -1,0 +1,3 @@
+contains sdiv i32 1, 0
+absent mul i64
+stat constant-folding >= 5

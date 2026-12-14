@@ -67,12 +67,12 @@ NEGATIVE = [
     ("n_nomain", "int f(void) { return 1; }\n", "NAME_ERROR"),
     ("n_emptypar", "int f() { return 1; } int main(void) { return f(); }\n", "SYNTAX_ERROR"),
     ("n_float", "int main(void) { float x; return 0; }\n", "UNSUPPORTED_FEATURE"),
-    ("n_arr", "int main(void) { int x[2]; return 0; }\n", "LEXICAL_ERROR"),
+    ("n_arr", "int main(void) { int x[2]; return 0; }\n", "UNSUPPORTED_FEATURE"),  # SRS B.5: int x[2] -> UNSUPPORTED_FEATURE
     ("n_untermin", "int main(void) { int x /* bad\n", "LEXICAL_ERROR"),
     ("n_char", "int main(void) { return 'a'; }\n", "UNSUPPORTED_FEATURE"),
     ("n_shift", "int main(void) { return 1 << 2; }\n", "UNSUPPORTED_FEATURE"),
     ("n_ternary", "int main(void) { return 1 ? 2 : 3; }\n", "UNSUPPORTED_FEATURE"),
-    ("n_bitand", "int main(void) { return 1 & 2; }\n", "LEXICAL_ERROR"),
+    ("n_bitand", "int main(void) { return 1 & 2; }\n", "UNSUPPORTED_FEATURE"),  # CM-LEX-004: unsupported operator, not unknown char
     ("n_7params", "int f(int a,int b,int c,int d,int e,int f,int g){return a;} int main(void){return f(1,2,3,4,5,6,7);}\n", "UNSUPPORTED_FEATURE"),
     ("n_call7", "int f(int a,int b,int c,int d,int e,int g){return a;} int main(void){return f(1,2,3,4,5,6,7);}\n", "CALL_ERROR"),
     ("n_typeassign", "int main(void) { int x = void; return 0; }\n", "SYNTAX_ERROR"),

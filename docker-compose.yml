@@ -1,14 +1,78 @@
-# Trusted local demonstration only — bound to localhost.
+# Trusted local demonstration — published ports are bound to localhost only.
+#
+#   docker compose build && docker compose up    UI 127.0.0.1:5173, API 127.0.0.1:3001
+#
+# Two containers:
+#   studio  backend API + UI. It never compiles or runs user code itself
+#           (CMINOR_EXECUTOR=remote): every step goes to the runner.
+#   runner  job agent (scripts/sandbox/runner_agent.mjs) with the toolchain. It is
+#           only on the `sandbox` network, which is internal (no route out), has no
+#           published port, a read-only root, tmpfs work space, memory/CPU/PID caps,
+#           every capability dropped except SETUID/SETGID (per-job uids) and
+#           no-new-privileges. Each job step runs in a fresh directory under its own
+#           uid via cmrun (wall-clock + CPU time, address space, process count and
+#           file size limits). The host Docker socket is NOT mounted anywhere.
+# See docs/security_model.md for how this differs from the per-job container
+# executor (CMINOR_EXECUTOR=docker, backend on the host).
+#
+# Ports / names can be overridden, e.g. a second stack next to a running one:
+#   STUDIO_API_PORT=3011 STUDIO_UI_PORT=5181 STUDIO_CONTAINER_NAME=cminor-studio-alt \
+#     docker compose -p cminor-alt up -d
+#
+# `docker compose build runner-image` builds the per-job sandbox image
+# (cminor-runner:local) used by a host backend with CMINOR_EXECUTOR=docker.
+networks:
+  sandbox:
+    internal: true
+
 services:
+  runner-image:
+    build:
+      context: .
+      dockerfile: Dockerfile.runner
+    image: cminor-runner:local
+    profiles: ["build-only"]
+
+  runner:
+    build:
+      context: .
+      dockerfile: Dockerfile.runner
+      target: agent
+    image: cminor-runner-agent:local
+    # tini as PID 1 reaps orphaned user processes (Node would leave zombies that
+    # count against the pool uid's RLIMIT_NPROC)
+    init: true
+    networks: [sandbox]
+    read_only: true
+    tmpfs:
+      - /work:rw,exec,nosuid,nodev,size=256m,mode=0711
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    memswap_limit: 1g
+    cpus: 2
+    pids_limit: 256
+    environment:
+      RUNNER_PORT: "8080"
+      RUNNER_SLOTS: "4"
+      RUNNER_PROGRAM_AS_MB: "256"
+      RUNNER_TOOL_AS_MB: "1024"
+      RUNNER_NPROC: "32"
+    restart: unless-stopped
+
   studio:
     build:
       context: .
       dockerfile: Dockerfile.web
     image: cminor-studio:local
-    container_name: cminor-studio
+    container_name: ${STUDIO_CONTAINER_NAME:-cminor-studio}
+    depends_on: [runner]
+    networks: [default, sandbox]
     ports:
-      - "127.0.0.1:3001:3001"
-      - "127.0.0.1:5173:5173"
+      - "127.0.0.1:${STUDIO_API_PORT:-3001}:3001"
+      - "127.0.0.1:${STUDIO_UI_PORT:-5173}:5173"
     environment:
       HOST: "0.0.0.0"
       PORT: "3001"
@@ -18,9 +82,15 @@ services:
       PROJECT_ROOT: /app
       EXAMPLES_DIR: /app/examples
       VERIFICATION_DIR: /app/outputs/verification
-      CORS_ORIGIN: "http://127.0.0.1:5173,http://localhost:5173"
+      CORS_ORIGIN: "${STUDIO_CORS_ORIGIN:-http://127.0.0.1:5173,http://localhost:5173}"
       ALLOW_NATIVE_RUN: "true"
       TRUSTED_LOCAL_ONLY: "true"
       STUDIO_MODE: all
+      CMINOR_EXECUTOR: remote
+      CMINOR_RUNNER_URL: http://runner:8080
+      ALLOW_UNSANDBOXED_RUN: "false"
+      MAX_CONCURRENT_JOBS: "4"
+      RUNNER_PROGRAM_AS_MB: "256"
+      RUNNER_NPROC: "32"
       NODE_ENV: production
     restart: unless-stopped

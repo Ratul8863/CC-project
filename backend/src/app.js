@@ -25,7 +25,8 @@ export function createApp() {
   app.use(morgan(config.nodeEnv === 'production' ? 'combined' : 'dev'));
   app.use(
     express.json({
-      limit: Math.max(config.maxSourceBytes * 2, 64 * 1024),
+      // room for source + stdin (JSON escaping can double them); field limits are checked per request
+      limit: Math.max(Math.max(config.maxSourceBytes, config.maxC17SourceBytes) * 2 + config.maxStdinBytes * 2 + 4096, 64 * 1024),
     }),
   );
 

@@ -259,6 +259,10 @@ UNSUPPORTED3 "<<="|">>="|"+="|"-="|"*="|"/="|"%="|"&="|"|="|"^="
                           diag_error(cm_lex_bag, DIAG_UNSUPPORTED_FEATURE,
                                        "unsupported or malformed numeric literal (only decimal int literals are allowed)",
                                        cm_lex_path, cm_tok_line, cm_tok_col);
+                          /* Keep parsing as if a literal were here: the error above already fails
+                           * the compile; this avoids a cascading "unexpected ;" syntax error. */
+                          yylval.ival = 0;
+                          RETURN_AT_LINE_START(TOK_INT_LIT);
                         }
 
 "["|"]"                 {

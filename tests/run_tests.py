@@ -335,6 +335,124 @@ def test_codegen() -> None:
     record(same, "asm_deterministic", category="codegen")
 
 
+def test_srs_regressions() -> None:
+    """One regression case per corrected compulsory defect (CM-CHG-003)."""
+    if sys.platform == "win32":
+        return  # reference frontend is Flex/Bison on Linux
+
+    def check(name: str, src: str, want_rc: int, *needles: str, absent: tuple = ()) -> None:
+        p = write_tmp(f"reg_{name}.cm", src)
+        r = run_cc(["--check", str(p)])
+        ok = r.returncode == want_rc and all(n in r.stderr for n in needles) and not any(a in r.stderr for a in absent)
+        record(ok, f"reg_{name}", r.stderr.strip()[:200], category="regression", src=src,
+               expected=f"rc={want_rc} {' & '.join(needles)}", observed=f"rc={r.returncode} {r.stderr.strip()[:120]}")
+
+    # CM-DIA-001 / CM-LEX-001: real 1-based line:col (was always line 1 / col 1).
+    check("loc_name", "int main(void) {\n  int a = 1;\n  int a = 2;\n  return 0;\n}\n", 1,
+          "reg_loc_name.cm:3:7: error [NAME_ERROR]", "reg_loc_name.cm:2:7: note: previous declaration")
+    check("loc_undeclared", "int main(void) {\n\n\n  return q;\n}\n", 1, ":4:10: error [NAME_ERROR]")
+    check("loc_lexer_token_start", "int main(void) {\n  int x = 1;\n  x++;\n  return 0;\n}\n", 1,
+          ":3:4: error [UNSUPPORTED_FEATURE]")
+    check("loc_crlf", "int main(void) {\r\n  int x = 1;\r\n  int x = 2;\r\n  return 0;\r\n}\r\n", 1,
+          ":3:7: error [NAME_ERROR]")
+    check("loc_func_redef_note", "int main(void) { return 0; }\nint f(void) { return 1; }\nint f(void) { return 2; }\n", 1,
+          ":3:1: error [NAME_ERROR]", ":2:1: note: previous definition")
+    # CM-LEX-005: directive position ignores leading whitespace / comments.
+    check("pp_after_spaces", "   #define X 1\nint main(void) { return 0; }\n", 1, "UNSUPPORTED_PREPROCESSING_DIRECTIVE")
+    check("pp_after_comment", "/* c */ #pragma once\nint main(void) { return 0; }\n", 1, "UNSUPPORTED_PREPROCESSING_DIRECTIVE")
+    check("pp_tab_digraph", "\t%:include <x>\nint main(void) { return 0; }\n", 1, "UNSUPPORTED_PREPROCESSING_DIRECTIVE")
+    check("hash_midline_still_lexical", "int main(void) { int x = 1 # 2; return 0; }\n", 1, "LEXICAL_ERROR",
+          absent=("UNSUPPORTED_PREPROCESSING_DIRECTIVE",))
+    # CM-LEX-002: malformed literals are one unsupported token, not split.
+    for nm, lit in (("lit_4u", "4u"), ("lit_1_0", "1.0"), ("lit_1e5", "1e5"), ("lit_12abc", "12abc")):
+        check(nm, f"int main(void) {{ int x = {lit}; return 0; }}\n", 1, "UNSUPPORTED_FEATURE", absent=("SYNTAX_ERROR",))
+    # CM-LEX-001: C23 keywords are not identifiers.
+    for kw in ("_Bool", "constexpr", "alignas", "typeof", "thread_local", "static_assert", "_Generic"):
+        check(f"kw_{kw}", f"int main(void) {{ int {kw} = 1; return 0; }}\n", 1, "UNSUPPORTED_FEATURE")
+    # SRS B.5: pointer declarations -> UNSUPPORTED_FEATURE.
+    check("ptr_decl", "int main(void) {\n  int *p;\n  return 0;\n}\n", 1, ":2:7: error [UNSUPPORTED_FEATURE]")
+    # CM-LANG-003 / CM-SEM-002: declared before call.
+    check("call_before_decl", "int main(void) { return g(); }\nint g(void) { return 0; }\n", 1, "NAME_ERROR",
+          "called before its declaration")
+    check("call_after_proto_ok", "int g(void);\nint main(void) { return g(); }\nint g(void) { return 0; }\n", 0)
+    check("self_recursion_ok", "int f(int n) { if (n < 1) return 0; return f(n - 1); }\nint main(void) { return f(3); }\n", 0)
+    # CM-NFR-002: nesting counts ( ) and calls, not flat operator chains.
+    flat = " + ".join(["1"] * 40)
+    check("flat_chain_40_terms", f"int main(void) {{ return {flat} - 40; }}\n", 0)
+    e16 = "1"
+    for _ in range(16):
+        e16 = f"({e16} + 1)"
+    check("nested16_with_ops", f"int main(void) {{ return {e16} - 17; }}\n", 0)
+    e17 = "(" * 17 + "1" + ")" * 17
+    check("nested17_rejected", f"int main(void) {{ return {e17}; }}\n", 1, "LIMIT_ERROR")
+    deep = "- " * 400 + "1"  # spaced: "--" is a (rejected) decrement token
+    check("unary_400_bounded", f"int main(void) {{ return {deep}; }}\n", 1, "LIMIT_ERROR")
+    # CM-SYN-005: independent syntax errors are all reported.
+    p = write_tmp("reg_recovery.cm", "int main(void) {\n  int x = ;\n  x = 1;\n  int y = ;\n  return 0;\n}\n")
+    r = run_cc(["--check", str(p)])
+    n_err = r.stderr.count("error [SYNTAX_ERROR]")
+    record(r.returncode == 1 and n_err >= 2 and ":2:" in r.stderr and ":4:" in r.stderr, "reg_syntax_recovery",
+           f"{n_err} syntax errors", category="regression")
+    # CM-CLI-005: unknown backend name is a command-line error (2); qbe stays BACKEND_ERROR (1).
+    r = run_cc(["--backend=foo", "examples/basic.cm"])
+    record(r.returncode == 2, "reg_backend_unknown_exit2", f"rc={r.returncode}", category="regression")
+    # CM-LANG-006: capabilities list exclusions.
+    r = run_cc(["--capabilities"])
+    record(r.returncode == 0 and "excluded:" in r.stdout and "pointers" in r.stdout, "reg_capabilities_exclusions",
+           category="regression")
+    # CM-CLI-003: dumps carry no stray newlines (Flex default ECHO).
+    for flag in ("--dump-tokens", "--dump-ir", "--emit-backend-ir"):
+        r = run_cc([flag, "examples/basic.cm"])
+        record(r.returncode == 0 and r.stdout[:1] not in ("\n", ""), f"reg_clean_stdout_{flag}", repr(r.stdout[:20]),
+               category="regression")
+    # CM-SYN-004: a declaration is not a bare unbraced statement body.
+    check("syn004_if_bare_decl", "int main(void) {\n  if (1) int y = 2;\n  return 0;\n}\n", 1, "error [")
+    check("syn004_while_bare_decl", "int main(void) {\n  while (0) int y = 2;\n  return 0;\n}\n", 1, "error [")
+    # CM-SEM-005: no .s file is produced for invalid source.
+    bad = write_tmp("reg_sem005.cm", "int main(void) { return x; }\n")
+    out_s = ROOT / "tests" / "fixtures" / "reg_sem005_out.s"
+    out_s.unlink(missing_ok=True)
+    r = run_cc([str(bad), "-o", str(out_s)])
+    record(r.returncode == 1 and not out_s.exists(), "reg_sem005_no_asm_on_error", f"rc={r.returncode}", category="regression")
+    # CM-IR-004 / CM-CLI-003 / CM-NFR-004: every stage dump is byte-identical across runs.
+    flags = ("--dump-tokens", "--dump-ast", "--dump-symbols", "--dump-ir", "--emit-backend-ir")
+    first = [run_cc([f, "examples/complete_demo.cm"]).stdout for f in flags]
+    second = [run_cc([f, "examples/complete_demo.cm"]).stdout for f in flags]
+    record(all(first) and first == second, "reg_dumps_deterministic", category="regression")
+    # CM-IR-004: student IR is not the LLVM IL renamed.
+    ir, ll = first[3], first[4]
+    record(ir.strip() != ll.strip() and "define " not in ir and "define " in ll, "reg_student_ir_distinct", category="regression")
+
+
+def test_c17() -> None:
+    """Extended C mode (--lang=c17): student compiler emits .s; gcc only assembles/links it."""
+    global BLOCK
+    import tempfile
+    import run_c17_tests as c17
+
+    cases = ROOT / "tests" / "c17"
+    pos = sorted(p.stem for p in cases.glob("*.c"))
+    neg = sorted(p.stem for p in (cases / "neg").glob("*.c"))
+    if sys.platform == "win32":
+        BLOCK += len(pos)
+        print(f"  BLOCK c17 native run tests ({len(pos)}); use tests/run_c17_tests.py on Windows")
+    else:
+        with tempfile.TemporaryDirectory(prefix="c17-") as work:
+            for name in pos:
+                src = (cases / f"{name}.c").read_text(encoding="utf-8")
+                try:
+                    err = c17.positive(str(CM), work, name, False)
+                except subprocess.TimeoutExpired:
+                    err = "timeout"
+                record(err is None, f"c17_run_{name}", err or "", category="c17", src=src,
+                       expected="stdout+exit match", observed=err or "match")
+    for name in neg:
+        src = (cases / "neg" / f"{name}.c").read_text(encoding="utf-8")
+        err = c17.negative(str(CM), name)
+        record(err is None, f"c17_neg_{name}", err or "", category="c17", src=src,
+               expected=(cases / "neg" / f"{name}.err").read_text().strip(), observed=err or "match")
+
+
 def main() -> int:
     # Ensure positive examples exist
     gen = ROOT / "tests" / "write_pos_examples.py"
@@ -360,6 +478,10 @@ def main() -> int:
     test_backend_preserve()
     print("== Codegen (IR validation / LLVM verify / determinism) ==")
     test_codegen()
+    print("== SRS regressions ==")
+    test_srs_regressions()
+    print("== Extended C (--lang=c17) ==")
+    test_c17()
 
     out_dir = ROOT / "outputs" / "verification"
     out_dir.mkdir(parents=True, exist_ok=True)

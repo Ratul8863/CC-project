@@ -5,6 +5,7 @@
 
 export function createProcessTracker() {
   const children = new Set();
+  const hooks = [];
   let cancelled = false;
   let reason = null;
 
@@ -33,6 +34,14 @@ export function createProcessTracker() {
     remove(child) {
       children.delete(child);
     },
+    /** Run fn on cancel (e.g. remove a sandbox container); runs now if already cancelled. */
+    onCancel(fn) {
+      if (cancelled) {
+        Promise.resolve().then(fn).catch(() => {});
+        return;
+      }
+      hooks.push(fn);
+    },
     cancel(why = 'cancelled') {
       cancelled = true;
       reason = why;
@@ -44,6 +53,9 @@ export function createProcessTracker() {
         }
       }
       children.clear();
+      for (const fn of hooks.splice(0)) {
+        Promise.resolve().then(fn).catch(() => {});
+      }
     },
   };
 }

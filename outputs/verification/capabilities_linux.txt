@@ -3,7 +3,7 @@ compiler: cminorcc 0.1.0
 target: x86_64-pc-linux-gnu
 backends: llvm
 frontend: flex+bison
-llvm.llc:   LLVM version 19.1.7
+llvm.llc:   LLVM version 20.1.8
 source_forms: .cm .c
 preprocessing: disabled
 types: int (i32), void return
@@ -16,3 +16,4 @@ max_locals_per_block: 64
 max_line_chars: 2048
 max_functions: 32
 optional_extensions: none
+excluded: char bool unsigned float double pointers arrays structs unions enums globals typedef; hex/octal/binary/float/suffixed/string/char literals; ++ -- compound-assignment bitwise shifts ?: casts comma; do-while switch case goto labels; variadics function-pointers external-library-calls separate-translation-units; preprocessing line-splicing

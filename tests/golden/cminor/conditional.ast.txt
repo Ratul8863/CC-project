@@ -1,0 +1,20 @@
+Program @1:1
+  FunctionDef int main(void) @1:1
+    Block @1:16
+      LocalDecl int x = @2:9
+        IntLit 5 @2:13
+      If @3:5
+        Binary < @3:9
+          Var x @3:9
+          IntLit 0 @3:13
+        Return @4:9
+          IntLit 1 @4:16
+      Else
+        If @5:10
+          Binary == @5:14
+            Var x @5:14
+            IntLit 5 @5:19
+          Return @6:9
+            IntLit 0 @6:16
+      Return @7:5
+        IntLit 2 @7:12

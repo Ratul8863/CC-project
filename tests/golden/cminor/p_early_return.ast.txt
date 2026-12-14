@@ -1,0 +1,9 @@
+Program @1:1
+  FunctionDef int main(void) @1:1
+    Block @1:16
+      If @2:5
+        IntLit 1 @2:9
+        Return @2:12
+          IntLit 1 @2:19
+      Return @3:5
+        IntLit 0 @3:12

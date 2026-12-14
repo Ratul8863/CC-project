@@ -1,0 +1,28 @@
+# C Minor Student IR
+func int @fact(n.p1) {
+entry:
+  alloca %n.p1
+  store arg0 -> %n.p1
+  t1 = load %n.p1
+  t2 = sle t1, 1
+  br t2, if.then1, if.join3
+if.then1:
+  ret 1
+if.join3:
+  t3 = load %n.p1
+  t4 = load %n.p1
+  t5 = sub t4, 1
+  t6 = call @fact(t5)
+  t7 = mul t3, t6
+  ret t7
+}
+func int @main(void) {
+entry:
+  t1 = call @fact(5)
+  t2 = ne t1, 120
+  br t2, if.then1, if.join3
+if.then1:
+  ret 1
+if.join3:
+  ret 0
+}

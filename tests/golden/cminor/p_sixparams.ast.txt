@@ -1,0 +1,31 @@
+Program @1:1
+  FunctionDef int sum6(int a, int b, int c, int d, int e, int f) @1:1
+    Block @1:52
+      Return @2:5
+        Binary + @2:12
+          Binary + @2:12
+            Binary + @2:12
+              Binary + @2:12
+                Binary + @2:12
+                  Var a @2:12
+                  Var b @2:16
+                Var c @2:20
+              Var d @2:24
+            Var e @2:28
+          Var f @2:32
+  FunctionDef int main(void) @4:1
+    Block @4:16
+      If @5:5
+        Binary != @5:9
+          Call sum6 @5:9
+            IntLit 1 @5:14
+            IntLit 2 @5:16
+            IntLit 3 @5:18
+            IntLit 4 @5:20
+            IntLit 5 @5:22
+            IntLit 6 @5:24
+          IntLit 21 @5:30
+        Return @5:34
+          IntLit 1 @5:41
+      Return @6:5
+        IntLit 0 @6:12

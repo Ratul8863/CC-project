@@ -1,0 +1,5 @@
+absent @.str.0)
+absent @.str.2)
+stat branch-folding >= 2
+stat unreachable-block-elimination >= 2
+stat dead-store-elimination >= 1

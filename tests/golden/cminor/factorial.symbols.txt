@@ -1,0 +1,4 @@
+# Symbols
+function int fact(int) scope=0 defined=true @1:1
+function int main(void) scope=0 defined=true @5:1
+param int n scope=1 @1:10

@@ -1,0 +1,5 @@
+# Symbols
+function int main(void) scope=0 defined=true @1:1
+local int a scope=1 @2:9
+local int b scope=1 @3:9
+local int c scope=1 @4:9

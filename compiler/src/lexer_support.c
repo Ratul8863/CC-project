@@ -112,7 +112,10 @@ static int is_reserved_c23(const char *id) {
       "auto", "bool", "char", "const", "default", "do", "double", "enum", "extern", "float",
       "goto", "inline", "long", "register", "restrict", "short", "signed", "sizeof", "static",
       "struct", "switch", "typedef", "union", "unsigned", "volatile", "case", "true", "false",
-      "nullptr", NULL};
+      "nullptr", "alignas", "alignof", "constexpr", "static_assert", "thread_local", "typeof",
+      "typeof_unqual", "_Alignas", "_Alignof", "_Atomic", "_BitInt", "_Bool", "_Complex",
+      "_Decimal128", "_Decimal32", "_Decimal64", "_Generic", "_Imaginary", "_Noreturn",
+      "_Static_assert", "_Thread_local", NULL};
   for (int i = 0; R[i]; i++)
     if (strcmp(id, R[i]) == 0) return 1;
   return 0;

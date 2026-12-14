@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Download,
   FilePlus,
   FolderOpen,
   Play,
@@ -13,47 +12,55 @@ import {
   Code2,
   PanelsTopLeft,
   Sparkles,
+  WandSparkles,
 } from 'lucide-react';
-import { api } from '../services/api';
+import { api, type ExampleItem } from '../services/api';
 import type { CompileResult } from '../types/compiler';
-import { SourceEditor } from '../features/editor/SourceEditor';
+import { SourceEditor, type EditorHandle } from '../features/editor/SourceEditor';
 import { PipelineBar } from '../features/compiler/PipelineBar';
 import { TokenViewer } from '../features/tokens/TokenViewer';
-import { AstViewer } from '../features/ast/AstViewer';
 import { SymbolViewer } from '../features/symbols/SymbolViewer';
 import { IrViewer } from '../features/ir/IrViewer';
-import { CfgViewer } from '../features/cfg/CfgViewer';
+import { OptimizedIrViewer } from '../features/ir/OptimizedIrViewer';
+import { ArtifactMenu } from '../features/artifacts/ArtifactMenu';
+import { buildArtifactLinks } from '../utils/artifacts';
 import { CodeArtifactViewer } from '../features/ir/CodeArtifactViewer';
 import { DiagnosticsPanel } from '../features/diagnostics/DiagnosticsPanel';
 import { ExecutionPanel } from '../features/execution/ExecutionPanel';
 import { SplitPane } from '../components/SplitPane';
 import { useTheme } from '../hooks/useTheme';
+import {
+  DEFAULT_SOURCES,
+  DEFAULT_STDIN,
+  LANG_LABELS,
+  LANG_SHORT,
+  LANG_STORAGE_KEY,
+  filenameForLang,
+  isLangMode,
+  langFromFilename,
+  loadLang,
+  type LangMode,
+} from '../utils/language';
+import { STDIN_MAX_BYTES } from '../features/execution/ExecutionPanel';
+
+// Graph views pull in @xyflow/react; load them only when their tab is opened.
+const AstViewer = lazy(() => import('../features/ast/AstViewer').then((m) => ({ default: m.AstViewer })));
+const CfgViewer = lazy(() => import('../features/cfg/CfgViewer').then((m) => ({ default: m.CfgViewer })));
+const viewFallback = <div className="p-4 text-xs opacity-60">Loading view…</div>;
 
 const DRAFT_KEY = 'cminor-studio-draft';
-const DEFAULT_SOURCE = `int add(int a, int b) {
-  return a + b;
-}
+const STDIN_KEY = 'cminor-studio-stdin';
 
-int main(void) {
-  int sum = 0;
-  int i;
-  for (i = 1; i <= 5; i = i + 1) {
-    sum = add(sum, i);
-  }
-  if (sum != 15) {
-    return 1;
-  }
-  return 0;
-}
-`;
-
-type Tab = 'tokens' | 'ast' | 'symbols' | 'ir' | 'cfg' | 'llvm' | 'asm' | 'exec';
+type Tab = 'tokens' | 'ast' | 'symbols' | 'ir' | 'opt' | 'cfg' | 'llvm' | 'asm' | 'exec';
 type MobilePane = 'editor' | 'output';
 
 export function WorkspacePage() {
   const { theme } = useTheme();
-  const [source, setSource] = useState(() => localStorage.getItem(DRAFT_KEY) || DEFAULT_SOURCE);
-  const [filename, setFilename] = useState('untitled.cm');
+  const [lang, setLangState] = useState<LangMode>(() => loadLang(localStorage));
+  const [source, setSource] = useState(() => localStorage.getItem(DRAFT_KEY) || DEFAULT_SOURCES[loadLang(localStorage)]);
+  const [filename, setFilename] = useState(() => filenameForLang('untitled', loadLang(localStorage)));
+  const [stdin, setStdin] = useState(() => localStorage.getItem(STDIN_KEY) ?? DEFAULT_STDIN[loadLang(localStorage)]);
+  const editorHandle = useRef<EditorHandle | null>(null);
   const [tab, setTab] = useState<Tab>('tokens');
   const [result, setResult] = useState<CompileResult | null>(null);
   const [busy, setBusy] = useState<'check' | 'analyze' | 'compile' | 'run' | null>(null);
@@ -73,6 +80,16 @@ export function WorkspacePage() {
     localStorage.setItem(DRAFT_KEY, source);
   }, [source]);
 
+  useEffect(() => {
+    localStorage.setItem(STDIN_KEY, stdin);
+  }, [stdin]);
+
+  const setLang = (next: LangMode) => {
+    setLangState(next);
+    localStorage.setItem(LANG_STORAGE_KEY, next);
+    setFilename((f) => filenameForLang(f, next));
+  };
+
   const [compiledSource, setCompiledSource] = useState<string | null>(null);
   const isStale = Boolean(result && compiledSource !== null && compiledSource !== source);
 
@@ -90,8 +107,13 @@ export function WorkspacePage() {
     setError(null);
     setClientCancelled(false);
     try {
-      const fn = api[kind];
-      const res = await fn(source, ac.signal);
+      if (kind === 'run' && new TextEncoder().encode(stdin).length > STDIN_MAX_BYTES) {
+        throw new Error('Input (stdin) exceeds the 64 KiB limit');
+      }
+      const res =
+        kind === 'run'
+          ? await api.run(source, lang, lang === 'c17' ? stdin : '', ac.signal)
+          : await api[kind](source, lang, ac.signal);
       if (!res.result) throw new Error('Missing result');
       setResult(res.result);
       setCompiledSource(source);
@@ -130,8 +152,13 @@ export function WorkspacePage() {
 
   const onOpenFile = async (file: File) => {
     const text = await file.text();
+    const implied = langFromFilename(file.name);
+    if (implied) {
+      setLangState(implied);
+      localStorage.setItem(LANG_STORAGE_KEY, implied);
+    }
     setSource(text);
-    setFilename(file.name);
+    setFilename(implied ? file.name : filenameForLang(file.name, lang));
     setResult(null);
     setCompiledSource(null);
   };
@@ -141,10 +168,44 @@ export function WorkspacePage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = filename.endsWith('.cm') || filename.endsWith('.c') ? filename : `${filename}.cm`;
+    a.download = filenameForLang(filename, lang);
     a.click();
     URL.revokeObjectURL(url);
   };
+
+  // Ctrl/Cmd+Enter = Run and Ctrl/Cmd+S = Save when focus is outside the editor
+  // (inside Monaco the editor's own keybindings handle them).
+  const runRefFn = useRef<() => void>(() => {});
+  const saveRefFn = useRef<() => void>(() => {});
+  runRefFn.current = () => {
+    if (!busy) void runAction('run');
+  };
+  saveRefFn.current = downloadSource;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      if ((e.target as HTMLElement | null)?.closest?.('.monaco-editor')) return;
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        runRefFn.current();
+      } else if (e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        saveRefFn.current();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const exampleGroups = (examplesQ.data?.examples || [])
+    .filter((x) => x.available)
+    .reduce<Record<LangMode, ExampleItem[]>>(
+      (acc, ex) => {
+        acc[isLangMode(ex.lang) ? ex.lang : 'cminor'].push(ex);
+        return acc;
+      },
+      { cminor: [], c17: [] },
+    );
 
   const capsFields = (capsQ.data as { capabilities?: { fields?: Record<string, string> } })?.capabilities?.fields;
   const tabs = [
@@ -152,6 +213,7 @@ export function WorkspacePage() {
     ['ast', 'AST'],
     ['symbols', 'Symbols'],
     ['ir', 'Student IR'],
+    ['opt', 'Optimized IR'],
     ['cfg', 'CFG'],
     ['llvm', 'LLVM IR'],
     ['asm', 'Assembly'],
@@ -174,6 +236,11 @@ export function WorkspacePage() {
           diagnostics={isStale ? [] : result?.diagnostics || []}
           theme={theme}
           reveal={reveal}
+          onRun={() => runRefFn.current()}
+          onSave={() => saveRefFn.current()}
+          onReady={(h) => {
+            editorHandle.current = h;
+          }}
         />
       </div>
     </section>
@@ -199,12 +266,27 @@ export function WorkspacePage() {
         {tab === 'tokens' && (
           <TokenViewer tokens={isStale ? [] : result?.tokens || []} onNavigate={navigate} />
         )}
-        {tab === 'ast' && <AstViewer ast={isStale ? null : result?.ast || null} onNavigate={navigate} />}
+        {tab === 'ast' && (
+          <Suspense fallback={viewFallback}>
+            <AstViewer ast={isStale ? null : result?.ast || null} onNavigate={navigate} />
+          </Suspense>
+        )}
         {tab === 'symbols' && (
           <SymbolViewer symbols={isStale ? [] : result?.symbols || []} onNavigate={navigate} />
         )}
         {tab === 'ir' && <IrViewer studentIr={isStale ? null : result?.studentIr || null} />}
-        {tab === 'cfg' && <CfgViewer cfg={isStale ? [] : result?.cfg || []} />}
+        {tab === 'opt' && (
+          <OptimizedIrViewer
+            lang={isLangMode(result?.lang) && !isStale ? result.lang : lang}
+            studentIr={isStale ? null : result?.studentIr || null}
+            optimizedIr={isStale ? null : result?.optimizedIr || null}
+          />
+        )}
+        {tab === 'cfg' && (
+          <Suspense fallback={viewFallback}>
+            <CfgViewer cfg={isStale ? [] : result?.cfg || []} />
+          </Suspense>
+        )}
         {tab === 'llvm' && (
           <CodeArtifactViewer title="LLVM IR" code={isStale ? null : result?.llvmIr} filename="output.ll" />
         )}
@@ -223,6 +305,9 @@ export function WorkspacePage() {
             isStale={isStale}
             clientCancelled={clientCancelled}
             runTimeoutMs={5000}
+            lang={lang}
+            stdin={stdin}
+            onStdinChange={setStdin}
           />
         )}
       </div>
@@ -238,9 +323,11 @@ export function WorkspacePage() {
               type="button"
               className="toolbar-btn"
               onClick={() => {
-                setSource(DEFAULT_SOURCE);
-                setFilename('untitled.cm');
+                setSource(DEFAULT_SOURCES[lang]);
+                setFilename(filenameForLang('untitled', lang));
+                setStdin(DEFAULT_STDIN[lang]);
                 setResult(null);
+                setCompiledSource(null);
               }}
             >
               <FilePlus size={14} />
@@ -262,28 +349,70 @@ export function WorkspacePage() {
               <span className="hidden sm:inline">Save</span>
             </button>
             <select
+              className="select-field max-w-[9rem] sm:max-w-[11rem]"
+              aria-label="Language mode"
+              title="Language mode"
+              value={lang}
+              onChange={(e) => {
+                if (isLangMode(e.target.value)) {
+                  setLang(e.target.value);
+                  setResult(null);
+                  setCompiledSource(null);
+                }
+              }}
+            >
+              <option value="cminor">{LANG_LABELS.cminor}</option>
+              <option value="c17">{LANG_LABELS.c17}</option>
+            </select>
+            <select
               className="select-field max-w-[10rem] sm:max-w-[15rem]"
               defaultValue=""
               onChange={async (e) => {
                 const id = e.target.value;
-                if (!id) return;
-                const ex = await api.example(id);
-                setSource(ex.example.source);
-                setFilename(`${id}.cm`);
-                setResult(null);
-                setCompiledSource(null);
                 e.target.value = '';
+                if (!id) return;
+                try {
+                  const ex = await api.example(id);
+                  const listed = examplesQ.data?.examples.find((x) => x.id === id);
+                  const exLang: LangMode = isLangMode(ex.example.lang)
+                    ? ex.example.lang
+                    : isLangMode(listed?.lang)
+                      ? listed.lang
+                      : 'cminor';
+                  setLangState(exLang);
+                  localStorage.setItem(LANG_STORAGE_KEY, exLang);
+                  setSource(ex.example.source);
+                  setFilename(filenameForLang(id, exLang));
+                  setStdin(ex.example.stdin ?? listed?.stdin ?? '');
+                  setResult(null);
+                  setCompiledSource(null);
+                } catch (err) {
+                  setError((err as Error).message || 'Could not load example');
+                }
               }}
             >
               <option value="">Load example…</option>
-              {(examplesQ.data?.examples || [])
-                .filter((x) => x.available)
-                .map((ex) => (
-                  <option key={ex.id} value={ex.id}>
-                    {ex.title}
-                  </option>
-                ))}
+              {(['cminor', 'c17'] as const).map((g) =>
+                exampleGroups[g].length ? (
+                  <optgroup key={g} label={LANG_LABELS[g]}>
+                    {exampleGroups[g].map((ex) => (
+                      <option key={ex.id} value={ex.id}>
+                        {ex.title}
+                      </option>
+                    ))}
+                  </optgroup>
+                ) : null,
+              )}
             </select>
+            <button
+              type="button"
+              className="toolbar-btn"
+              title="Re-indent the code (brace-based; never changes tokens)"
+              onClick={() => editorHandle.current?.format()}
+            >
+              <WandSparkles size={14} />
+              <span className="hidden md:inline">Format</span>
+            </button>
 
             <div className="hidden sm:block w-px h-5 bg-line mx-1" />
 
@@ -304,7 +433,13 @@ export function WorkspacePage() {
               <Hammer size={14} />
               <span className="hidden sm:inline">Compile</span>
             </button>
-            <button type="button" className="toolbar-btn toolbar-btn-run" disabled={!!busy} onClick={() => runAction('run')}>
+            <button
+              type="button"
+              className="toolbar-btn toolbar-btn-run"
+              disabled={!!busy}
+              title="Compile and run (Ctrl+Enter)"
+              onClick={() => runAction('run')}
+            >
               <Play size={14} />
               Run
             </button>
@@ -312,20 +447,7 @@ export function WorkspacePage() {
               <Square size={14} />
               <span className="hidden md:inline">Stop</span>
             </button>
-            <button
-              type="button"
-              className="toolbar-btn"
-              disabled={!result?.jobId}
-              onClick={() => {
-                if (!result) return;
-                for (const t of ['assembly', 'llvm_ir', 'source'] as const) {
-                  window.open(api.artifactUrl(result.jobId, t), '_blank');
-                }
-              }}
-            >
-              <Download size={14} />
-              <span className="hidden md:inline">Artifacts</span>
-            </button>
+            <ArtifactMenu links={buildArtifactLinks(result, api.artifactUrl)} />
 
             <div className="ml-auto flex items-center gap-2 text-[11px]">
               {busy && (
@@ -471,10 +593,10 @@ export function WorkspacePage() {
       </div>
 
       <footer className="footer-bar">
-        <span className="text-accent font-semibold">C Minor</span>
+        <span className="text-accent font-semibold">{LANG_SHORT[isLangMode(result?.lang) ? result.lang : lang]}</span>
         <span className="hidden sm:inline">backend {capsFields?.backends || result?.backend || 'llvm'}</span>
         <span className="hidden md:inline truncate">
-          {capsFields?.target || result?.target || 'x86_64-pc-linux-gnu'}
+          {result?.target || capsFields?.target || 'x86_64-pc-linux-gnu'}
         </span>
         <span>
           Ln {cursor.line}, Col {cursor.column}

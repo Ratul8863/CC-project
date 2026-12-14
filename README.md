@@ -162,6 +162,13 @@ Generated Flex/Bison outputs: `compiler/generated/`. Details: [`docs/architectur
 
 Prior labs under `../labs/` and `../sec_59_*` were **not** modified for the compiler. They informed Flex/Bison/AST style only; C Minor grammar follows the **SRS**, not lab_04’s smaller subset.
 
+## Two language modes
+
+- **C Minor (default, `--lang=cminor`)**: the SRS v1.0 baseline described above. It is unchanged by the extension.
+- **Extended C (`--lang=c17`, opt-in)**: a separate student-written front end in `compiler/src/c17/` for a broader C17 subset. It has a preprocessor, bundled standard headers and real libc I/O (`printf`/`scanf`/…). It shares the driver, diagnostics and `llc` backend. This mode is not a claim of ISO C17 conformance.
+
+Docs: [`docs/c17_mode.md`](docs/c17_mode.md), [`docs/feature_matrix.md`](docs/feature_matrix.md), [`docs/architecture_overview.md`](docs/architecture_overview.md), [`docs/deployment.md`](docs/deployment.md).
+
 ## C Minor Compiler Studio (optional)
 
 Local academic IDE around the existing CLI. Does **not** replace `cminorcc`.

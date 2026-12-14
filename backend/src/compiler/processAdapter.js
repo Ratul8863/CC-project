@@ -62,23 +62,28 @@ export function runProcess(executable, args, options = {}) {
       }
     }, timeoutMs);
 
+    // Keep output up to the cap (partial chunk included), then keep draining the pipe.
     const append = (which, chunk) => {
-      const s = chunk.toString('utf8');
-      const bytes = Buffer.byteLength(s);
+      const used = which === 'out' ? stdoutBytes : stderrBytes;
+      const room = Math.max(0, maxOutputBytes - used);
+      const take = chunk.length <= room ? chunk : chunk.subarray(0, room);
+      if (take.length < chunk.length) truncated = true;
+      const s = take.toString('utf8');
       if (which === 'out') {
-        stdoutBytes += bytes;
-        if (stdoutBytes <= maxOutputBytes) stdout += s;
-        else truncated = true;
+        stdoutBytes += chunk.length;
+        stdout += s;
       } else {
-        stderrBytes += bytes;
-        if (stderrBytes <= maxOutputBytes) stderr += s;
-        else truncated = true;
+        stderrBytes += chunk.length;
+        stderr += s;
       }
     };
 
     child.stdout.on('data', (c) => append('out', c));
     child.stderr.on('data', (c) => append('err', c));
 
+    // A program that exits without reading stdin closes the pipe: ignore EPIPE
+    // instead of letting an unhandled 'error' event take the server down.
+    child.stdin.on('error', () => {});
     if (input != null) {
       child.stdin.write(input);
       child.stdin.end();

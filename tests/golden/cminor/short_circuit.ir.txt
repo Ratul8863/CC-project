@@ -1,0 +1,46 @@
+# C Minor Student IR
+func int @main(void) {
+  locals: touched.1, sc.2, sc.3
+entry:
+  alloca %touched.1
+  store 0 -> %touched.1
+  alloca %sc.2
+  br 0, sc.rhs4, sc.false6
+sc.false6:
+  store 0 -> %sc.2
+  jmp sc.join5
+sc.rhs4:
+  store 1 -> %touched.1
+  t1 = ne 1, 0
+  store t1 -> %sc.2
+  jmp sc.join5
+sc.join5:
+  t2 = load %sc.2
+  br t2, if.then1, if.join3
+if.then1:
+  ret 1
+if.join3:
+  alloca %sc.3
+  br 1, sc.true12, sc.rhs10
+sc.true12:
+  store 1 -> %sc.3
+  jmp sc.join11
+sc.rhs10:
+  store 2 -> %touched.1
+  t3 = ne 2, 0
+  store t3 -> %sc.3
+  jmp sc.join11
+sc.join11:
+  t4 = load %sc.3
+  br t4, if.then7, if.join9
+if.then7:
+  jmp if.join9
+if.join9:
+  t5 = load %touched.1
+  t6 = ne t5, 0
+  br t6, if.then13, if.join15
+if.then13:
+  ret 1
+if.join15:
+  ret 0
+}

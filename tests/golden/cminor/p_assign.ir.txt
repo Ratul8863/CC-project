@@ -1,0 +1,25 @@
+# C Minor Student IR
+func int @main(void) {
+  locals: x.1, y.2
+entry:
+  alloca %x.1
+  store 1 -> %x.1
+  alloca %y.2
+  t1 = load %x.1
+  t2 = add t1, 2
+  store t2 -> %x.1
+  store t2 -> %y.2
+  t3 = load %x.1
+  t4 = ne t3, 3
+  br t4, if.then1, if.join3
+if.then1:
+  ret 1
+if.join3:
+  t5 = load %y.2
+  t6 = ne t5, 3
+  br t6, if.then4, if.join6
+if.then4:
+  ret 2
+if.join6:
+  ret 0
+}

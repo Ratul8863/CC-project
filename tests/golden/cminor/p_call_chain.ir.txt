@@ -1,0 +1,28 @@
+# C Minor Student IR
+func int @f(x.p1) {
+entry:
+  alloca %x.p1
+  store arg0 -> %x.p1
+  t1 = load %x.p1
+  t2 = add t1, 1
+  ret t2
+}
+func int @g(x.p1) {
+entry:
+  alloca %x.p1
+  store arg0 -> %x.p1
+  t1 = load %x.p1
+  t2 = call @f(t1)
+  t3 = call @f(t2)
+  ret t3
+}
+func int @main(void) {
+entry:
+  t1 = call @g(1)
+  t2 = ne t1, 3
+  br t2, if.then1, if.join3
+if.then1:
+  ret 1
+if.join3:
+  ret 0
+}

@@ -5,6 +5,7 @@
 #include "driver.h"
 
 #include "backend.h"
+#include "c17/c17.h"
 #include "lexer.h"
 #include "parser.h"
 
@@ -30,8 +31,13 @@ static void usage(FILE *out) {
         "  --dump-symbols          Print symbol table\n"
         "  --dump-ir               Print student IR\n"
         "  --emit-backend-ir       Emit LLVM IR text\n"
+        "  --opt, -O1              Optimise the student IR (--lang=c17 only)\n"
+        "  --dump-opt-ir           Print optimised student IR with pass statistics\n"
+        "                          (--lang=c17 only)\n"
         "  -o, --output <path>     Output file\n"
-        "  --backend=llvm          Backend selection (llvm only)\n",
+        "  --backend=llvm          Backend selection (llvm only)\n"
+        "  --lang=cminor|c17       Source language: C Minor SRS baseline (default) or\n"
+        "                          Extended C mode (C17 subset, standard library)\n",
         out);
 }
 
@@ -41,6 +47,7 @@ void compiler_options_init(CompilerOptions *opts) {
   }
   memset(opts, 0, sizeof(*opts));
   opts->backend = "llvm";
+  opts->lang = "cminor";
 }
 
 static int stage_flag_count(const CompilerOptions *opts) {
@@ -61,6 +68,9 @@ static int stage_flag_count(const CompilerOptions *opts) {
     n++;
   }
   if (opts->emit_backend_ir) {
+    n++;
+  }
+  if (opts->dump_opt_ir) {
     n++;
   }
   return n;
@@ -93,6 +103,11 @@ int driver_parse_args(int argc, char **argv, CompilerOptions *opts) {
       opts->dump_ir = true;
     } else if (strcmp(arg, "--emit-backend-ir") == 0) {
       opts->emit_backend_ir = true;
+    } else if (strcmp(arg, "--opt") == 0 || strcmp(arg, "-O1") == 0) {
+      opts->optimize = true;
+    } else if (strcmp(arg, "--dump-opt-ir") == 0) {
+      opts->dump_opt_ir = true;
+      opts->optimize = true;
     } else if (strcmp(arg, "-o") == 0 || strcmp(arg, "--output") == 0) {
       if (i + 1 >= argc) {
         return DRIVER_EXIT_USAGE;
@@ -103,6 +118,11 @@ int driver_parse_args(int argc, char **argv, CompilerOptions *opts) {
       /* llvm is implemented; qbe is a recognised SRS backend name (reported as unavailable
        * later with BACKEND_ERROR); anything else is a command-line error (exit 2). */
       if (strcmp(opts->backend, "llvm") != 0 && strcmp(opts->backend, "qbe") != 0) {
+        return DRIVER_EXIT_USAGE;
+      }
+    } else if (strncmp(arg, "--lang=", 7) == 0) {
+      opts->lang = arg + 7;
+      if (strcmp(opts->lang, "cminor") != 0 && strcmp(opts->lang, "c17") != 0) {
         return DRIVER_EXIT_USAGE;
       }
     } else if (arg[0] == '-') {
@@ -150,7 +170,8 @@ char *driver_capabilities_text(void) {
            "max_locals_per_block: %d\n"
            "max_line_chars: %d\n"
            "max_functions: %d\n"
-           "optional_extensions: none\n"
+           "optional_extensions: c17 (--lang=c17; Extended C mode, off by default)\n"
+           "languages: cminor c17\n"
            "excluded: char bool unsigned float double pointers arrays structs unions enums "
            "globals typedef; hex/octal/binary/float/suffixed/string/char literals; ++ -- "
            "compound-assignment bitwise shifts ?: casts comma; do-while switch case goto labels; "
@@ -213,6 +234,17 @@ int driver_run(const CompilerOptions *opts) {
     return DRIVER_EXIT_OK;
   }
 
+  if (opts->optimize && !(opts->lang && strcmp(opts->lang, "c17") == 0)) {
+    DiagnosticBag bag;
+    diag_init(&bag);
+    diag_error(&bag, DIAG_COMMAND_ERROR,
+               "--opt/-O1/--dump-opt-ir require --lang=c17; optimization is not part of the C Minor SRS baseline",
+               NULL, 0, 0);
+    diag_print_all(&bag, stderr);
+    diag_free(&bag);
+    return DRIVER_EXIT_USAGE;
+  }
+
   if (!opts->source_path || !valid_source_suffix(opts->source_path)) {
     DiagnosticBag bag;
     diag_init(&bag);
@@ -231,6 +263,13 @@ int driver_run(const CompilerOptions *opts) {
     source_free(&source);
     diag_free(&bag);
     return DRIVER_EXIT_ERROR;
+  }
+
+  if (opts->lang && strcmp(opts->lang, "c17") == 0) {
+    int rc = c17_driver_run(opts, &source, &bag);
+    source_free(&source);
+    diag_free(&bag);
+    return rc;
   }
 
   if (source.length > CMINOR_MAX_SOURCE_BYTES) {

@@ -49,6 +49,11 @@ export interface ExecutionInfo {
   stdout: string;
   stderr: string;
   outcome?: ExecutionOutcome;
+  /** Raw platform exit code before normalisation (e.g. Windows NTSTATUS). */
+  nativeExitCode?: number | null;
+  /** Where the program ran: an isolated Docker container or the local host. */
+  sandbox?: 'docker' | 'local';
+  limits?: { timeoutMs?: number; memoryMb?: number; pids?: number; cpus?: number };
 }
 
 export interface PipelineTimings {
@@ -67,9 +72,27 @@ export interface LanguageNotes {
   ioNote: string;
 }
 
+export interface OptStats {
+  passes: Array<{ name: string; count: number }>;
+  instructionsBefore: number | null;
+  instructionsAfter: number | null;
+  iterations: number | null;
+}
+
+export type OptimizedIr =
+  | {
+      text: string;
+      functions: Array<{ name: string; returnType: string; params: string; locals: string[]; text: string }>;
+      instructions: Array<Record<string, unknown>>;
+      stats: OptStats;
+    }
+  | { error: string };
+
 export interface CompileResult {
   jobId: string;
   sourceHash: string;
+  /** Language mode echoed by the backend ('cminor' | 'c17'); absent on older backends. */
+  lang?: 'cminor' | 'c17';
   status: string;
   compilerVersion: string | null;
   backend: string;
@@ -102,6 +125,8 @@ export interface CompileResult {
     functions: Array<{ name: string; returnType: string; params: string; locals: string[]; text: string }>;
     instructions: Array<Record<string, unknown>>;
   } | null;
+  /** Extended C only: `cminorcc --dump-opt-ir` (absent/null for C Minor). */
+  optimizedIr?: OptimizedIr | null;
   cfg: Array<{
     function: string;
     blocks: Array<{ id: string; label: string; instructions: Array<{ index: number; text: string; opcode: string | null }> }>;

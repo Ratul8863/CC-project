@@ -1,0 +1,41 @@
+# C Minor Student IR
+func int @main(void) {
+entry:
+  t1 = slt 1, 2
+  t2 = not t1
+  br t2, if.then1, if.join3
+if.then1:
+  ret 1
+if.join3:
+  t3 = sle 2, 2
+  t4 = not t3
+  br t4, if.then4, if.join6
+if.then4:
+  ret 2
+if.join6:
+  t5 = sgt 3, 2
+  t6 = not t5
+  br t6, if.then7, if.join9
+if.then7:
+  ret 3
+if.join9:
+  t7 = sge 3, 3
+  t8 = not t7
+  br t8, if.then10, if.join12
+if.then10:
+  ret 4
+if.join12:
+  t9 = eq 4, 4
+  t10 = not t9
+  br t10, if.then13, if.join15
+if.then13:
+  ret 5
+if.join15:
+  t11 = ne 4, 5
+  t12 = not t11
+  br t12, if.then16, if.join18
+if.then16:
+  ret 6
+if.join18:
+  ret 0
+}

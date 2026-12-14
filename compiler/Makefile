@@ -34,7 +34,18 @@ COMMON_SRCS = \
 	$(SRC_DIR)/backend.c \
 	$(SRC_DIR)/compiler.c \
 	$(SRC_DIR)/driver.c \
-	$(SRC_DIR)/main.c
+	$(SRC_DIR)/main.c \
+	$(SRC_DIR)/c17/c17_lex.c \
+	$(SRC_DIR)/c17/c17_pp.c \
+	$(SRC_DIR)/c17/c17_headers.c \
+	$(SRC_DIR)/c17/c17_type.c \
+	$(SRC_DIR)/c17/c17_parse.c \
+	$(SRC_DIR)/c17/c17_dump.c \
+	$(SRC_DIR)/c17/c17_sema.c \
+	$(SRC_DIR)/c17/c17_ir.c \
+	$(SRC_DIR)/c17/c17_llvm.c \
+	$(SRC_DIR)/c17/c17_opt.c \
+	$(SRC_DIR)/c17/c17_driver.c
 
 ifeq ($(USE_FLEX_BISON),1)
   CPPFLAGS = -Iinclude -I$(GEN_DIR) -D_POSIX_C_SOURCE=200809L -DCMINOR_USE_FLEX_BISON=1
@@ -48,6 +59,14 @@ else
   GEN_OBJS =
 endif
 
+# mingw32-make runs recipes with cmd.exe when no sh.exe is on PATH (e.g. from
+# PowerShell); "mkdir -p" only works under sh, so pick a portable command.
+ifeq ($(shell echo %OS%),Windows_NT)
+  MKDIR_P = if not exist "$(subst /,\,$(1))" mkdir "$(subst /,\,$(1))"
+else
+  MKDIR_P = mkdir -p $(1)
+endif
+
 OBJS = $(patsubst $(SRC_DIR)/%.c,$(OBJ_DIR)/%.o,$(ALL_C_SRCS)) $(GEN_OBJS)
 
 .PHONY: all clean test demo verify sanitizer flex-bison versions
@@ -58,6 +77,7 @@ $(BIN_DIR)/cminorcc: $(OBJS)
 	$(CC) $(CFLAGS) -o $@ $(OBJS) $(LDFLAGS)
 
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.c | $(OBJ_DIR)
+	@$(call MKDIR_P,$(patsubst %/,%,$(dir $@)))
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
 
 $(OBJ_DIR)/lex.yy.o: $(GEN_DIR)/lex.yy.c $(GEN_DIR)/parser.tab.h | $(OBJ_DIR)
@@ -67,7 +87,7 @@ $(OBJ_DIR)/parser.tab.o: $(GEN_DIR)/parser.tab.c $(GEN_DIR)/parser.tab.h | $(OBJ
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
 
 $(OBJ_DIR) $(GEN_DIR):
-	mkdir -p $@
+	$(call MKDIR_P,$@)
 
 ifeq ($(USE_FLEX_BISON),1)
 $(GEN_DIR)/parser.tab.c $(GEN_DIR)/parser.tab.h: $(SRC_DIR)/parser.y | $(GEN_DIR)

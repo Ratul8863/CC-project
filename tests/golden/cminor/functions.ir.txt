@@ -1,0 +1,27 @@
+# C Minor Student IR
+func int @add(a.p1, b.p2) {
+entry:
+  alloca %a.p1
+  store arg0 -> %a.p1
+  alloca %b.p2
+  store arg1 -> %b.p2
+  t1 = load %a.p1
+  t2 = load %b.p2
+  t3 = add t1, t2
+  ret t3
+}
+func void @noop(void) {
+entry:
+  ret void
+}
+func int @main(void) {
+entry:
+  call @noop()
+  t1 = call @add(2, 40)
+  t2 = ne t1, 42
+  br t2, if.then1, if.join3
+if.then1:
+  ret 1
+if.join3:
+  ret 0
+}

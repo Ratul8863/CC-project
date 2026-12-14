@@ -1,0 +1,57 @@
+Program @1:1
+  FunctionDef int main(void) @1:1
+    Block @1:16
+      LocalDecl int a0 = @2:9
+        IntLit 0 @2:12
+      LocalDecl int a1 = @2:19
+        IntLit 1 @2:22
+      LocalDecl int a2 = @2:29
+        IntLit 2 @2:32
+      LocalDecl int a3 = @2:39
+        IntLit 3 @2:42
+      LocalDecl int a4 = @2:49
+        IntLit 4 @2:52
+      LocalDecl int a5 = @3:9
+        IntLit 5 @3:12
+      LocalDecl int a6 = @3:19
+        IntLit 6 @3:22
+      LocalDecl int a7 = @3:29
+        IntLit 7 @3:32
+      LocalDecl int a8 = @3:39
+        IntLit 8 @3:42
+      LocalDecl int a9 = @3:49
+        IntLit 9 @3:52
+      LocalDecl int b0 = @4:9
+        IntLit 10 @4:12
+      LocalDecl int b1 = @4:20
+        IntLit 11 @4:23
+      LocalDecl int b2 = @4:31
+        IntLit 12 @4:34
+      LocalDecl int b3 = @4:42
+        IntLit 13 @4:45
+      LocalDecl int b4 = @4:53
+        IntLit 14 @4:56
+      LocalDecl int b5 = @5:9
+        IntLit 15 @5:12
+      LocalDecl int b6 = @5:20
+        IntLit 16 @5:23
+      LocalDecl int b7 = @5:31
+        IntLit 17 @5:34
+      LocalDecl int b8 = @5:42
+        IntLit 18 @5:45
+      LocalDecl int b9 = @5:53
+        IntLit 19 @5:56
+      If @6:5
+        Binary != @6:9
+          Binary + @6:9
+            Binary + @6:9
+              Binary + @6:9
+                Var a0 @6:9
+                Var a9 @6:12
+              Var b0 @6:15
+            Var b9 @6:18
+          IntLit 38 @6:24
+        Return @6:28
+          IntLit 1 @6:35
+      Return @7:5
+        IntLit 0 @7:12

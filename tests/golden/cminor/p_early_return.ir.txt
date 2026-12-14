@@ -1,0 +1,9 @@
+# C Minor Student IR
+func int @main(void) {
+entry:
+  br 1, if.then1, if.join3
+if.then1:
+  ret 1
+if.join3:
+  ret 0
+}

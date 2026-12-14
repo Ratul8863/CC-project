@@ -1,0 +1,3 @@
+contains call void @bump(ptr %a.
+stat constant-folding >= 1
+contains load i32 %a.

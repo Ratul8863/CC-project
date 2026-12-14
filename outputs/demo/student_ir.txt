@@ -1,20 +1,3 @@
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 # C Minor Student IR
 func int @add(a.p1, b.p2) {
 entry:

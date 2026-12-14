@@ -1,0 +1,24 @@
+Program @1:1
+  FunctionDef int f(int x) @1:1
+    Block @1:14
+      Return @1:16
+        Binary + @1:23
+          Var x @1:23
+          IntLit 1 @1:27
+  FunctionDef int g(int x) @2:1
+    Block @2:14
+      Return @2:16
+        Call f @2:23
+          Call f @2:25
+            Var x @2:27
+  FunctionDef int main(void) @3:1
+    Block @3:16
+      If @4:5
+        Binary != @4:9
+          Call g @4:9
+            IntLit 1 @4:11
+          IntLit 3 @4:17
+        Return @4:20
+          IntLit 1 @4:27
+      Return @5:5
+        IntLit 0 @5:12

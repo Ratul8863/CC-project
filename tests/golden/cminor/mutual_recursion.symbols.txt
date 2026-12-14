@@ -1,0 +1,6 @@
+# Symbols
+function int is_even(int) scope=0 defined=true @4:1
+function int is_odd(int) scope=0 defined=true @8:1
+function int main(void) scope=0 defined=true @12:1
+param int n scope=1 @4:13
+param int n scope=2 @8:12

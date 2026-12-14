@@ -1,0 +1,12 @@
+# C Minor Student IR
+func void @bump(x.p1) {
+entry:
+  alloca %x.p1
+  store arg0 -> %x.p1
+  ret void
+}
+func int @main(void) {
+entry:
+  call @bump(1)
+  ret 0
+}

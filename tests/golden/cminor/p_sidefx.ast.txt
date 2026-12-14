@@ -1,0 +1,25 @@
+Program @1:1
+  FunctionDef int bump(int x) @1:1
+    Block @1:17
+      Return @1:19
+        Binary + @1:26
+          Var x @1:26
+          IntLit 1 @1:30
+  FunctionDef int main(void) @2:1
+    Block @2:16
+      LocalDecl int a = @3:9
+        IntLit 1 @3:13
+      LocalDecl int b = @4:9
+        Binary + @4:13
+          Call bump @4:13
+            Var a @4:18
+          Call bump @4:23
+            Var a @4:28
+      If @5:5
+        Binary != @5:9
+          Var b @5:9
+          IntLit 4 @5:14
+        Return @5:17
+          IntLit 1 @5:24
+      Return @6:5
+        IntLit 0 @6:12

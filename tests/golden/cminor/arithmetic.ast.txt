@@ -1,0 +1,26 @@
+Program @1:1
+  FunctionDef int main(void) @1:1
+    Block @1:16
+      LocalDecl int a = @2:9
+        IntLit 10 @2:13
+      LocalDecl int b = @3:9
+        IntLit 3 @3:13
+      LocalDecl int c = @4:9
+        Binary - @4:13
+          Binary * @4:13
+            Group @4:13
+              Binary + @4:14
+                Var a @4:14
+                Var b @4:18
+            IntLit 2 @4:23
+          Binary / @4:27
+            Var a @4:27
+            Var b @4:31
+      If @5:5
+        Binary != @5:9
+          Var c @5:9
+          IntLit 23 @5:14
+        Return @5:18
+          IntLit 1 @5:25
+      Return @6:5
+        IntLit 0 @6:12

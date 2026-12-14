@@ -725,7 +725,6 @@ static Stmt *stmt_from_block(Block *block) {
 }
 
 static LocalDecl *parse_local_decl(ParserState *ps) {
-  const Token *start = at(ps);
   if (!expect(ps, TOK_INT, "expected 'int'")) {
     return NULL;
   }
@@ -745,7 +744,7 @@ static LocalDecl *parse_local_decl(ParserState *ps) {
     return NULL;
   }
   LocalDecl *local = xmalloc(sizeof(*local));
-  local->span = span_between_tokens(start, prev(ps));
+  local->span = span_between_tokens(name_tok, prev(ps)); /* name position, as in parser.y (@2) */
   local->name = xstrdup(name_tok->lexeme);
   local->init = init;
   return local;
@@ -1028,6 +1027,15 @@ static Block *parse_block(ParserState *ps) {
   }
   BlockItemList items = {0};
   while (!check(ps, TOK_RBRACE) && !check(ps, TOK_EOF)) {
+    /* SRS B.5: int *p -> UNSUPPORTED_FEATURE (pointers are outside C Minor). */
+    if (check(ps, TOK_INT) && ps->current + 1 < ps->token_count &&
+        ps->tokens[ps->current + 1].kind == TOK_STAR) {
+      const Token *star = &ps->tokens[ps->current + 1];
+      diag_error(ps->bag, DIAG_UNSUPPORTED_FEATURE, "pointer declarations are not supported", ps->path,
+                 star->line, star->col);
+      synchronize_stmt(ps);
+      continue;
+    }
     if (check(ps, TOK_INT) && ps->current + 1 < ps->token_count &&
         ps->tokens[ps->current + 1].kind == TOK_IDENT) {
       LocalDecl *decl = parse_local_decl(ps);

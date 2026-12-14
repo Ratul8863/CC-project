@@ -1,0 +1,24 @@
+Program @1:1
+  FunctionDef void noop(void) @1:1
+    Block @1:17
+      Return @1:19
+  FunctionDef int add(int a, int b) @2:1
+    Block @2:23
+      Return @2:25
+        Binary + @2:32
+          Var a @2:32
+          Var b @2:36
+  FunctionDef int main(void) @3:1
+    Block @3:16
+      ExprStmt @4:5
+        Call noop @4:5
+      If @5:5
+        Binary != @5:9
+          Call add @5:9
+            IntLit 19 @5:13
+            IntLit 23 @5:17
+          IntLit 42 @5:24
+        Return @5:28
+          IntLit 1 @5:35
+      Return @6:5
+        IntLit 0 @6:12

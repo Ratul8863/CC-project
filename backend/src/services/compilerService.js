@@ -4,6 +4,12 @@ import { v4 as uuidv4 } from 'uuid';
 import { config } from '../config/index.js';
 import { runCminorcc, runGcc, runProcess } from '../compiler/processAdapter.js';
 import { createProcessTracker } from '../compiler/processTracker.js';
+import {
+  createExecutor,
+  runEnabled,
+  runInFreshSandbox,
+  sandboxLimits,
+} from '../compiler/sandbox.js';
 import { parseDiagnostics } from '../compiler/parsers/diagnostics.js';
 import { parseTokens } from '../compiler/parsers/tokens.js';
 import { parseAst } from '../compiler/parsers/ast.js';
@@ -14,8 +20,41 @@ import { sha256 } from '../utils/hash.js';
 import { AppError } from '../utils/errors.js';
 
 const IS_WINDOWS = process.platform === 'win32';
-const EXE_NAME = IS_WINDOWS ? 'program.exe' : 'program';
-const TARGET_TRIPLE = IS_WINDOWS ? 'x86_64-w64-windows-gnu' : 'x86_64-pc-linux-gnu';
+// Docker jobs always target the SRS reference platform (Linux x86-64 ELF).
+const NATIVE_WINDOWS = IS_WINDOWS && config.executor === 'local';
+const EXE_NAME = NATIVE_WINDOWS ? 'program.exe' : 'program';
+const TARGET_TRIPLE = NATIVE_WINDOWS ? 'x86_64-w64-windows-gnu' : 'x86_64-pc-linux-gnu';
+
+export const LANGS = ['cminor', 'c17'];
+const SOURCE_NAME = { cminor: 'input.cm', c17: 'input.c' };
+
+function langArgs(lang) {
+  return lang === 'c17' ? ['--lang=c17'] : [];
+}
+
+export function validateLang(lang) {
+  if (lang === undefined || lang === null || lang === '') return 'cminor';
+  if (typeof lang !== 'string' || !LANGS.includes(lang)) {
+    throw new AppError(`lang must be one of: ${LANGS.join(', ')}`, { status: 400, code: 'INVALID_LANG' });
+  }
+  return lang;
+}
+
+export function validateStdin(stdin) {
+  if (stdin === undefined || stdin === null) return '';
+  if (typeof stdin !== 'string') {
+    throw new AppError('stdin must be a string', { status: 400, code: 'INVALID_REQUEST' });
+  }
+  const bytes = Buffer.byteLength(stdin, 'utf8');
+  if (bytes > config.maxStdinBytes) {
+    throw new AppError(`stdin exceeds max size of ${config.maxStdinBytes} bytes`, {
+      status: 400,
+      code: 'STDIN_TOO_LARGE',
+      details: { bytes, max: config.maxStdinBytes },
+    });
+  }
+  return stdin;
+}
 
 const STAGE = {
   pending: 'pending',
@@ -51,7 +90,7 @@ function stageRecord(status, extra = {}) {
   return { status, ...extra };
 }
 
-function validateSource(source) {
+function validateSource(source, lang = 'cminor') {
   if (typeof source !== 'string') {
     throw new AppError('source must be a string', { status: 400, code: 'INVALID_REQUEST' });
   }
@@ -59,21 +98,23 @@ function validateSource(source) {
   if (bytes === 0) {
     throw new AppError('source must not be empty', { status: 400, code: 'EMPTY_SOURCE' });
   }
-  if (bytes > config.maxSourceBytes) {
-    throw new AppError(`source exceeds max size of ${config.maxSourceBytes} bytes`, {
+  // C Minor keeps the SRS 32 KiB input limit; Extended C matches cminorcc --lang=c17 (256 KiB).
+  const max = lang === 'c17' ? config.maxC17SourceBytes : config.maxSourceBytes;
+  if (bytes > max) {
+    throw new AppError(`source exceeds max size of ${max} bytes`, {
       status: 413,
       code: 'SOURCE_TOO_LARGE',
-      details: { bytes, max: config.maxSourceBytes },
+      details: { bytes, max },
     });
   }
   return bytes;
 }
 
-async function writeJobSource(dir, source) {
+async function writeJobSource(dir, source, lang = 'cminor') {
   await fs.mkdir(dir, { recursive: true });
-  const srcPath = path.join(dir, 'input.cm');
-  await fs.writeFile(srcPath, source, 'utf8');
-  return srcPath;
+  const name = SOURCE_NAME[lang];
+  await fs.writeFile(path.join(dir, name), source, 'utf8');
+  return name; /* job-relative: executors run with the job directory as cwd */
 }
 
 async function readTextIfExists(filePath) {
@@ -98,7 +139,65 @@ async function fileMeta(filePath, type) {
   }
 }
 
+let sandboxHealthCache = null;
+
+async function sandboxHealth() {
+  if (sandboxHealthCache && Date.now() - sandboxHealthCache.at < 60_000) return sandboxHealthCache.value;
+  const checks = {
+    cminorcc: { path: `${config.runnerImage}:/opt/cminor/bin/cminorcc`, ok: false },
+    llc: { path: `${config.runnerImage}:llc`, ok: false },
+    gcc: { path: `${config.runnerImage}:gcc`, ok: false },
+  };
+  const r = await runInFreshSandbox(['sh', '-c', 'cminorcc --version; llc --version | head -n 2 | tail -n 1; gcc --version | head -n 1']);
+  const lines = (r.stdout || '').trim().split(/\r?\n/);
+  const ok = r.exitCode === 0;
+  checks.cminorcc.ok = ok && /cminorcc/.test(lines[0] || '');
+  checks.cminorcc.output = lines[0] || (r.stderr || r.error || '').trim().slice(0, 200);
+  checks.llc.ok = ok && /LLVM/i.test(lines[1] || '');
+  checks.llc.output = (lines[1] || '').trim();
+  checks.gcc.ok = ok && /gcc/i.test(lines[2] || '');
+  checks.gcc.output = (lines[2] || '').trim();
+  if (!ok) {
+    checks.cminorcc.error = `runner image ${config.runnerImage} unavailable: build it with scripts/build_runner.ps1 (or .sh)`;
+  }
+  sandboxHealthCache = { at: Date.now(), value: checks };
+  return checks;
+}
+
+function executorInfo() {
+  return {
+    kind: config.executor,
+    setting: config.executorSetting,
+    image: config.executor === 'docker' ? config.runnerImage : null,
+    runEnabled: runEnabled(),
+    limits: sandboxLimits(),
+    note:
+      config.executor === 'docker'
+        ? 'Each job runs in a throwaway container: no network, memory/CPU/PID limits, read-only root, non-root user.'
+        : config.executor === 'remote'
+          ? 'Jobs run in the runner sidecar: per-job directory and uid, cmrun time/memory/process limits, no network egress, read-only root.'
+          : runEnabled()
+          ? 'UNSANDBOXED: user programs run directly on this host (ALLOW_UNSANDBOXED_RUN=1). Trusted local use only.'
+          : 'Docker is unavailable: compilation runs locally; running user programs is disabled.',
+  };
+}
+
 export async function getToolchainHealth() {
+  if (config.executor === 'docker') {
+    const checks = await sandboxHealth();
+    const ready = checks.cminorcc.ok;
+    return {
+      ok: ready,
+      status: ready ? 'ready' : 'degraded',
+      trustedLocalOnly: config.trustedLocalOnly,
+      allowNativeRun: runEnabled(),
+      executor: executorInfo(),
+      languages: LANGS,
+      activeJobs,
+      queueDepth: waitQueue.length,
+      toolchain: checks,
+    };
+  }
   const checks = {
     cminorcc: { path: config.cminorccPath, ok: false },
     llc: { path: config.llcPath, ok: false },
@@ -125,15 +224,21 @@ export async function getToolchainHealth() {
     ok: ready,
     status: ready ? 'ready' : 'degraded',
     trustedLocalOnly: config.trustedLocalOnly,
-    allowNativeRun: config.allowNativeRun,
+    allowNativeRun: runEnabled(),
+    executor: executorInfo(),
+    languages: LANGS,
     activeJobs,
     queueDepth: waitQueue.length,
     toolchain: checks,
   };
 }
 
-export async function getCapabilities() {
-  const r = await runCminorcc(['--capabilities'], { timeoutMs: 5000 });
+export async function getCapabilities(lang = 'cminor') {
+  const args = [...langArgs(lang), '--capabilities'];
+  const r =
+    config.executor === 'docker'
+      ? await runInFreshSandbox(['cminorcc', ...args])
+      : await runCminorcc(args, { timeoutMs: 5000 });
   if (r.spawnError) {
     throw new AppError('cminorcc not available', {
       status: 503,
@@ -147,7 +252,33 @@ export async function getCapabilities() {
     const i = line.indexOf(':');
     if (i > 0) map[line.slice(0, i).trim()] = line.slice(i + 1).trim();
   }
-  return { ok: r.exitCode === 0, exitCode: r.exitCode, text, fields: map, raw: text };
+  return {
+    ok: r.exitCode === 0,
+    exitCode: r.exitCode,
+    text,
+    fields: map,
+    raw: text,
+    lang,
+    languages: LANGS,
+    executor: executorInfo(),
+  };
+}
+
+export function languageNotes(lang) {
+  if (lang === 'c17') {
+    return {
+      stdoutSupported: true,
+      stdinSupported: true,
+      ioNote:
+        'Extended C mode: programs call the real C library (printf, scanf, getchar, putchar, ...). stdin is fed from the input panel; stdout and stderr are captured from the actual run.',
+    };
+  }
+  return {
+    stdoutSupported: false,
+    stdinSupported: false,
+    ioNote:
+      'C Minor has no printf/scanf or other I/O builtins. Programs communicate results via the process exit code from main.',
+  };
 }
 
 const EXAMPLE_META = [
@@ -184,9 +315,35 @@ const EXAMPLE_META = [
   { id: 'p_logic', file: 'p_logic.cm', title: 'Logic operators', tags: ['valid'] },
 ];
 
+const C17_EXAMPLE_META = [
+  { id: 'c17_hello', file: 'c17/hello.c', title: 'Hello, World (printf)', tags: ['valid', 'io'] },
+  {
+    id: 'c17_sum_scanf',
+    file: 'c17/sum_scanf.c',
+    title: 'Sum of two numbers (scanf)',
+    tags: ['valid', 'io', 'stdin'],
+    stdin: '12 30\n',
+  },
+  {
+    id: 'c17_uppercase',
+    file: 'c17/uppercase_echo.c',
+    title: 'Uppercase echo (getchar/putchar)',
+    tags: ['valid', 'io', 'stdin'],
+    stdin: 'Hello, compiler!\n',
+  },
+  { id: 'c17_arrays_pointers', file: 'c17/arrays_pointers.c', title: 'Arrays and pointers', tags: ['valid', 'pointers'] },
+  { id: 'c17_struct_typedef', file: 'c17/struct_typedef.c', title: 'Structs and typedef', tags: ['valid', 'struct'] },
+  { id: 'c17_strings_malloc', file: 'c17/strings_malloc.c', title: 'Strings and malloc', tags: ['valid', 'memory'] },
+];
+
+const ALL_EXAMPLES = [
+  ...EXAMPLE_META.map((e) => ({ ...e, lang: 'cminor' })),
+  ...C17_EXAMPLE_META.map((e) => ({ ...e, lang: 'c17' })),
+];
+
 export async function listExamples() {
   const items = [];
-  for (const ex of EXAMPLE_META) {
+  for (const ex of ALL_EXAMPLES) {
     const full = path.join(config.examplesDir, ex.file);
     try {
       await fs.access(full);
@@ -199,7 +356,7 @@ export async function listExamples() {
 }
 
 export async function getExample(id) {
-  const meta = EXAMPLE_META.find((e) => e.id === id);
+  const meta = ALL_EXAMPLES.find((e) => e.id === id);
   if (!meta) {
     throw new AppError('Example not found', { status: 404, code: 'EXAMPLE_NOT_FOUND' });
   }
@@ -253,12 +410,18 @@ export async function getTestsSummary() {
   };
 }
 
-async function dumpStage(srcPath, flag, cwd, tracker) {
-  return runCminorcc([flag, srcPath], {
-    cwd,
-    timeoutMs: config.compileTimeoutMs,
-    tracker,
-  });
+/** Job context: executor + language + job-relative source name. */
+function jobContext(job, dir, srcName, lang, tracker) {
+  const ex = createExecutor({ jobId: job.jobId, dir, tracker });
+  return { job, dir, src: srcName, lang, ex, tracker };
+}
+
+function cc(ctx, args, opts = {}) {
+  return ctx.ex.cminorcc([...langArgs(ctx.lang), ...args], { timeoutMs: config.compileTimeoutMs, ...opts });
+}
+
+async function dumpStage(ctx, flag) {
+  return cc(ctx, [flag, ctx.src]);
 }
 
 function emptyTimings() {
@@ -273,10 +436,11 @@ function emptyTimings() {
   };
 }
 
-function baseJob(source) {
+function baseJob(source, lang = 'cminor') {
   const jobId = uuidv4();
   return {
     jobId,
+    lang,
     sourceHash: sha256(source),
     createdAt: Date.now(),
     compilerVersion: null,
@@ -303,6 +467,7 @@ function baseJob(source) {
     ast: null,
     symbols: [],
     studentIr: null,
+    optimizedIr: null,
     cfg: [],
     llvmIr: null,
     assembly: null,
@@ -310,12 +475,8 @@ function baseJob(source) {
     artifacts: [],
     logs: { stdout: '', stderr: '' },
     execution: null,
-    languageNotes: {
-      stdoutSupported: false,
-      stdinSupported: false,
-      ioNote:
-        'C Minor has no printf/scanf or other I/O builtins. Programs communicate results via the process exit code from main.',
-    },
+    sandbox: config.executor,
+    languageNotes: languageNotes(lang),
   };
 }
 
@@ -338,31 +499,47 @@ function markCancelled(job, timings, started) {
   return job;
 }
 
-export async function checkSource(source) {
-  validateSource(source);
+async function withJob(source, lang, tracker, fn) {
+  validateSource(source, lang);
   return withConcurrency(async () => {
     await ensureJobsRoot();
-    const job = baseJob(source);
+    const job = baseJob(source, lang);
     const dir = jobDir(job.jobId);
-    const srcPath = await writeJobSource(dir, source);
+    const srcName = await writeJobSource(dir, source, lang);
+    const ctx = jobContext(job, dir, srcName, lang, tracker);
+    try {
+      return await fn(ctx);
+    } finally {
+      await ctx.ex.close();
+    }
+  });
+}
+
+function infrastructureError(job, r) {
+  job.status = 'infrastructure_error';
+  setJob(job.jobId, job);
+  return new AppError(
+    r.error === 'SANDBOX_START_FAILED' ? 'Sandbox container failed to start' : 'Compiler process failed to start',
+    {
+      status: 503,
+      code: r.error === 'SANDBOX_START_FAILED' ? 'SANDBOX_UNAVAILABLE' : 'COMPILER_UNAVAILABLE',
+      details: { jobId: job.jobId, error: r.error, stderr: r.stderr || undefined },
+    },
+  );
+}
+
+export async function checkSource(source, { lang = 'cminor' } = {}) {
+  return withJob(source, lang, undefined, async (ctx) => {
+    const { job } = ctx;
     const started = Date.now();
-    const r = await runCminorcc(['--check', srcPath], {
-      cwd: dir,
-      timeoutMs: config.compileTimeoutMs,
-    });
+    const r = await cc(ctx, ['--check', ctx.src]);
     job.durationMs = Date.now() - started;
     job.compilerExit = r.exitCode;
     job.diagnostics = parseDiagnostics(r.stderr);
     job.logs = { stdout: r.stdout, stderr: r.stderr };
     if (r.spawnError) {
-      job.status = 'infrastructure_error';
       job.stages.lexical = stageRecord(STAGE.failed, { error: r.error });
-      setJob(job.jobId, job);
-      throw new AppError('Compiler process failed to start', {
-        status: 503,
-        code: 'COMPILER_UNAVAILABLE',
-        details: { jobId: job.jobId, error: r.error },
-      });
+      throw infrastructureError(job, r);
     }
     if (r.timedOut) {
       job.status = 'timeout';
@@ -374,20 +551,46 @@ export async function checkSource(source) {
       job.stages.semantic = stageRecord(STAGE.passed);
     } else {
       job.status = 'compile_error';
-      failFromDiagnostics(job);
+      await failByStageDumps(ctx);
     }
     setJob(job.jobId, job);
     return job;
   });
 }
 
-function failFromDiagnostics(job) {
+/**
+ * Decide which front-end stage failed from real compiler runs: a lexical error makes
+ * --dump-tokens fail, a syntax error makes --dump-ast fail, anything later is semantic.
+ * (UNSUPPORTED_FEATURE can come from any of the three, so the category alone is ambiguous.)
+ */
+async function failByStageDumps(ctx, tokensExit) {
+  let tokExit = tokensExit;
+  if (tokExit === undefined) tokExit = (await dumpStage(ctx, '--dump-tokens')).exitCode;
+  let astExit = 1;
+  if (tokExit === 0) astExit = (await dumpStage(ctx, '--dump-ast')).exitCode;
+  failFromDiagnostics(ctx.job, { tokensOk: tokExit === 0, astOk: astExit === 0 });
+}
+
+function dedupeDiagnostics(list) {
+  const seen = new Set();
+  return list.filter((d) => {
+    const k = `${d.line}:${d.column}:${d.category}:${d.message}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+function failFromDiagnostics(job, probe) {
+  job.diagnostics = dedupeDiagnostics(job.diagnostics);
   const cats = new Set(job.diagnostics.map((d) => d.category));
-  if ([...cats].some((c) => /LEXICAL|UNSUPPORTED_PREPROCESSING|UNSUPPORTED_LINE/.test(c))) {
+  const lexFailed = probe ? !probe.tokensOk : [...cats].some((c) => /LEXICAL|UNSUPPORTED_PREPROCESSING|UNSUPPORTED_LINE/.test(c));
+  const synFailed = probe ? probe.tokensOk && !probe.astOk : [...cats].some((c) => /SYNTAX/.test(c));
+  if (lexFailed) {
     job.stages.lexical = stageRecord(STAGE.failed);
     job.stages.syntax = stageRecord(STAGE.skipped);
     job.stages.semantic = stageRecord(STAGE.skipped);
-  } else if ([...cats].some((c) => /SYNTAX/.test(c))) {
+  } else if (synFailed) {
     job.stages.lexical = stageRecord(STAGE.passed);
     job.stages.syntax = stageRecord(STAGE.failed);
     job.stages.semantic = stageRecord(STAGE.skipped);
@@ -403,203 +606,44 @@ function failFromDiagnostics(job) {
   job.stages.executable = stageRecord(STAGE.skipped);
 }
 
-export async function analyzeSource(source) {
-  validateSource(source);
-  return withConcurrency(async () => {
-    await ensureJobsRoot();
-    const job = baseJob(source);
-    const dir = jobDir(job.jobId);
-    const srcPath = await writeJobSource(dir, source);
+export async function analyzeSource(source, { lang = 'cminor' } = {}) {
+  return withJob(source, lang, undefined, async (ctx) => {
+    const { job } = ctx;
     const started = Date.now();
-
-    const check = await runCminorcc(['--check', srcPath], { cwd: dir });
-    job.diagnostics = parseDiagnostics(check.stderr);
-    job.compilerExit = check.exitCode;
-    job.logs.stderr += check.stderr || '';
-
-    if (check.spawnError) {
-      job.status = 'infrastructure_error';
-      setJob(job.jobId, job);
-      throw new AppError('Compiler process failed to start', {
-        status: 503,
-        code: 'COMPILER_UNAVAILABLE',
-        details: { jobId: job.jobId },
-      });
+    const ok = await analyzeSourceInner(ctx);
+    if (job.status === 'infrastructure_error') {
+      throw infrastructureError(job, ctx.lastInfra || { error: 'COMPILER_UNAVAILABLE' });
     }
-
-    // Tokens even on some failures may still dump; try always.
-    job.stages.lexical = stageRecord(STAGE.running);
-    const tok = await dumpStage(srcPath, '--dump-tokens', dir);
-    if (tok.exitCode === 0) {
-      job.tokens = parseTokens(tok.stdout);
-      job.stages.lexical = stageRecord(STAGE.passed, { tokenCount: job.tokens.length });
-    } else {
-      job.diagnostics.push(...parseDiagnostics(tok.stderr));
-      job.stages.lexical = stageRecord(STAGE.failed);
-    }
-
-    if (check.exitCode !== 0) {
-      failFromDiagnostics(job);
-      if (job.stages.lexical.status === STAGE.passed && job.stages.syntax.status === STAGE.failed) {
-        /* keep */
-      }
-      job.status = 'compile_error';
-      job.durationMs = Date.now() - started;
-      setJob(job.jobId, job);
-      return job;
-    }
-
-    job.stages.syntax = stageRecord(STAGE.running);
-    const astDump = await dumpStage(srcPath, '--dump-ast', dir);
-    if (astDump.exitCode === 0) {
-      job.ast = parseAst(astDump.stdout);
-      job.stages.syntax = stageRecord(STAGE.passed);
-    } else {
-      job.stages.syntax = stageRecord(STAGE.failed);
-      job.diagnostics.push(...parseDiagnostics(astDump.stderr));
-    }
-
-    job.stages.semantic = stageRecord(STAGE.running);
-    const symDump = await dumpStage(srcPath, '--dump-symbols', dir);
-    if (symDump.exitCode === 0) {
-      job.symbols = parseSymbols(symDump.stdout);
-      job.stages.semantic = stageRecord(STAGE.passed);
-    } else {
-      job.stages.semantic = stageRecord(STAGE.failed);
-      job.diagnostics.push(...parseDiagnostics(symDump.stderr));
-    }
-
-    job.stages.student_ir = stageRecord(STAGE.running);
-    const irDump = await dumpStage(srcPath, '--dump-ir', dir);
-    if (irDump.exitCode === 0) {
-      const parsed = parseStudentIr(irDump.stdout);
-      job.studentIr = parsed;
-      job.cfg = parsed.cfg;
-      job.stages.student_ir = stageRecord(STAGE.passed);
-    } else {
-      job.stages.student_ir = stageRecord(STAGE.failed);
-      job.diagnostics.push(...parseDiagnostics(irDump.stderr));
-    }
-
-    job.stages.llvm_ir = stageRecord(STAGE.skipped);
-    job.stages.assembly = stageRecord(STAGE.skipped);
-    job.stages.object = stageRecord(STAGE.skipped);
-    job.stages.executable = stageRecord(STAGE.skipped);
-
-    job.status = 'ok';
-    job.durationMs = Date.now() - started;
-    setJob(job.jobId, job);
-    return job;
-  });
-}
-
-export async function compileSource(source, { emitExecutable = true } = {}) {
-  validateSource(source);
-  return withConcurrency(async () => {
-    await ensureJobsRoot();
-    const job = baseJob(source);
-    const dir = jobDir(job.jobId);
-    const srcPath = await writeJobSource(dir, source);
-    const started = Date.now();
-
-    const analyzed = await analyzeSourceInner(job, srcPath, dir);
-    if (analyzed !== true) {
-      job.durationMs = Date.now() - started;
-      setJob(job.jobId, job);
-      return job;
-    }
-
-    const llPath = path.join(dir, 'output.ll');
-    const sPath = path.join(dir, 'output.s');
-    const oPath = path.join(dir, 'output.o');
-    const exePath = path.join(dir, EXE_NAME);
-
-    job.stages.llvm_ir = stageRecord(STAGE.running);
-    const ll = await runCminorcc(['--emit-backend-ir', srcPath, '-o', llPath], { cwd: dir });
-    if (ll.exitCode !== 0 || ll.spawnError) {
-      job.stages.llvm_ir = stageRecord(STAGE.failed);
-      job.diagnostics.push(...parseDiagnostics(ll.stderr));
-      skipBackend(job, 'llvm_ir');
-      job.status = ll.spawnError ? 'infrastructure_error' : 'compile_error';
-      job.compilerExit = ll.exitCode;
-      job.durationMs = Date.now() - started;
-      setJob(job.jobId, job);
-      return job;
-    }
-    job.llvmIr = await readTextIfExists(llPath);
-    job.stages.llvm_ir = stageRecord(STAGE.passed);
-    job.artifacts.push(await fileMeta(llPath, 'llvm_ir'));
-
-    job.stages.assembly = stageRecord(STAGE.running);
-    const asm = await runCminorcc([srcPath, '-o', sPath], { cwd: dir });
-    job.compilerExit = asm.exitCode;
-    job.logs.stderr += asm.stderr || '';
-    if (asm.exitCode !== 0 || asm.spawnError) {
-      job.stages.assembly = stageRecord(STAGE.failed);
-      job.diagnostics.push(...parseDiagnostics(asm.stderr));
-      // preserve .s if any
-      job.assembly = await readTextIfExists(sPath);
-      if (job.assembly) job.artifacts.push(await fileMeta(sPath, 'assembly'));
-      skipBackend(job, 'assembly');
-      job.status = asm.spawnError ? 'infrastructure_error' : 'compile_error';
-      job.durationMs = Date.now() - started;
-      setJob(job.jobId, job);
-      return job;
-    }
-    job.assembly = await readTextIfExists(sPath);
-    job.stages.assembly = stageRecord(STAGE.passed);
-    job.artifacts.push(await fileMeta(sPath, 'assembly'));
-
-    if (!emitExecutable) {
-      job.status = 'ok';
-      job.durationMs = Date.now() - started;
-      setJob(job.jobId, job);
-      return job;
-    }
-
-    job.stages.object = stageRecord(STAGE.running);
-    const obj = await runGcc(['-c', sPath, '-o', oPath], { cwd: dir });
-    if (obj.exitCode !== 0 || obj.spawnError) {
-      job.stages.object = stageRecord(STAGE.failed, { error: obj.stderr || obj.error });
+    if (ok) {
+      job.stages.llvm_ir = stageRecord(STAGE.skipped);
+      job.stages.assembly = stageRecord(STAGE.skipped);
+      job.stages.object = stageRecord(STAGE.skipped);
       job.stages.executable = stageRecord(STAGE.skipped);
-      job.status = 'link_error';
-      job.durationMs = Date.now() - started;
-      setJob(job.jobId, job);
-      return job;
+      job.status = 'ok';
+    } else if (job.status === 'running') {
+      job.status = 'compile_error';
     }
-    job.stages.object = stageRecord(STAGE.passed);
-    job.artifacts.push(await fileMeta(oPath, 'object'));
-
-    job.stages.executable = stageRecord(STAGE.running);
-    const link = await runGcc(['-no-pie', oPath, '-o', exePath], { cwd: dir });
-    if (link.exitCode !== 0 || link.spawnError) {
-      job.stages.executable = stageRecord(STAGE.failed, { error: link.stderr || link.error });
-      job.status = 'link_error';
-      job.durationMs = Date.now() - started;
-      setJob(job.jobId, job);
-      return job;
-    }
-    job.stages.executable = stageRecord(STAGE.passed);
-    job.artifacts.push(await fileMeta(exePath, 'executable'));
-    job.status = 'ok';
     job.durationMs = Date.now() - started;
     setJob(job.jobId, job);
     return job;
   });
 }
 
-async function analyzeSourceInner(job, srcPath, dir, tracker) {
-  const check = await runCminorcc(['--check', srcPath], { cwd: dir, tracker });
+/** Front end: check + tokens/AST/symbols/IR dumps. Returns true when IR was produced. */
+async function analyzeSourceInner(ctx) {
+  const { job, tracker } = ctx;
+  const check = await cc(ctx, ['--check', ctx.src]);
   job.diagnostics = parseDiagnostics(check.stderr);
   job.compilerExit = check.exitCode;
   job.logs.stderr += check.stderr || '';
   if (tracker?.cancelled) return false;
   if (check.spawnError) {
     job.status = 'infrastructure_error';
+    ctx.lastInfra = check;
     return false;
   }
 
-  const tok = await dumpStage(srcPath, '--dump-tokens', dir, tracker);
+  const tok = await dumpStage(ctx, '--dump-tokens');
   if (tracker?.cancelled) return false;
   if (tok.exitCode === 0) {
     job.tokens = parseTokens(tok.stdout);
@@ -610,22 +654,22 @@ async function analyzeSourceInner(job, srcPath, dir, tracker) {
   }
 
   if (check.exitCode !== 0) {
-    failFromDiagnostics(job);
+    await failByStageDumps(ctx, tok.exitCode);
     job.status = 'compile_error';
     return false;
   }
 
-  const astDump = await dumpStage(srcPath, '--dump-ast', dir, tracker);
+  const astDump = await dumpStage(ctx, '--dump-ast');
   if (tracker?.cancelled) return false;
   job.ast = astDump.exitCode === 0 ? parseAst(astDump.stdout) : null;
   job.stages.syntax = stageRecord(astDump.exitCode === 0 ? STAGE.passed : STAGE.failed);
 
-  const symDump = await dumpStage(srcPath, '--dump-symbols', dir, tracker);
+  const symDump = await dumpStage(ctx, '--dump-symbols');
   if (tracker?.cancelled) return false;
   job.symbols = symDump.exitCode === 0 ? parseSymbols(symDump.stdout) : [];
   job.stages.semantic = stageRecord(symDump.exitCode === 0 ? STAGE.passed : STAGE.failed);
 
-  const irDump = await dumpStage(srcPath, '--dump-ir', dir, tracker);
+  const irDump = await dumpStage(ctx, '--dump-ir');
   if (tracker?.cancelled) return false;
   if (irDump.exitCode === 0) {
     const parsed = parseStudentIr(irDump.stdout);
@@ -634,9 +678,78 @@ async function analyzeSourceInner(job, srcPath, dir, tracker) {
     job.stages.student_ir = stageRecord(STAGE.passed);
   } else {
     job.stages.student_ir = stageRecord(STAGE.failed);
+    job.diagnostics.push(...parseDiagnostics(irDump.stderr));
     return false;
   }
+
+  // Extended C only: the student optimiser's output (cminorcc --dump-opt-ir), shown
+  // next to the unoptimised IR. The program itself is still built without --opt.
+  // C Minor has no optimiser: optimisation is not part of the C Minor SRS baseline.
+  if (ctx.lang === 'c17') {
+    const optDump = await dumpStage(ctx, '--dump-opt-ir');
+    if (tracker?.cancelled) return false;
+    if (optDump.exitCode === 0) {
+      const parsed = parseStudentIr(optDump.stdout);
+      job.optimizedIr = {
+        text: optDump.stdout,
+        functions: parsed.functions,
+        instructions: parsed.instructions,
+        stats: parseOptStats(optDump.stdout),
+      };
+    } else {
+      job.optimizedIr = { error: (optDump.stderr || optDump.error || 'optimizer failed').trim() };
+    }
+  }
   return true;
+}
+
+/** Parse the `# pass <name>: N` / `# instructions: A -> B` header of --dump-opt-ir. */
+export function parseOptStats(text) {
+  const stats = { passes: [], instructionsBefore: null, instructionsAfter: null, iterations: null };
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line.startsWith('#')) continue;
+    let m = line.match(/^# pass ([\w-]+):\s*(\d+)$/);
+    if (m) {
+      stats.passes.push({ name: m[1], count: Number(m[2]) });
+      continue;
+    }
+    m = line.match(/^# instructions:\s*(\d+)\s*->\s*(\d+)$/);
+    if (m) {
+      stats.instructionsBefore = Number(m[1]);
+      stats.instructionsAfter = Number(m[2]);
+      continue;
+    }
+    m = line.match(/^# iterations:\s*(\d+)$/);
+    if (m) stats.iterations = Number(m[1]);
+  }
+  return stats;
+}
+
+// Windows reports a 32-bit process exit code and crashes as NTSTATUS exceptions.
+// Present both the way the SRS reference target (Linux x86-64) does: exit status
+// modulo 256, and hardware faults as signals. The raw code is kept as nativeExitCode.
+const NTSTATUS_SIGNALS = {
+  0xc0000005: 'SIGSEGV', // access violation
+  0xc00000fd: 'SIGSEGV', // stack overflow
+  0xc0000094: 'SIGFPE', // integer divide by zero
+  0xc0000095: 'SIGFPE', // integer overflow (INT_MIN / -1)
+  0xc000001d: 'SIGILL', // illegal instruction
+  0x80000003: 'SIGTRAP', // breakpoint
+  0xc0000409: 'SIGABRT', // fail-fast / stack buffer overrun
+};
+
+function normalizeNativeExit(run) {
+  if (!NATIVE_WINDOWS || typeof run.exitCode !== 'number') return;
+  const raw = run.exitCode >>> 0;
+  run.nativeExitCode = raw;
+  const sig = NTSTATUS_SIGNALS[raw];
+  if (sig) {
+    run.signal = sig;
+    run.exitCode = null;
+  } else {
+    run.exitCode = raw & 0xff;
+  }
 }
 
 function skipBackend(job, failedStage) {
@@ -651,140 +764,148 @@ function skipBackend(job, failedStage) {
   }
 }
 
-export async function runSource(source, { tracker } = {}) {
-  if (!config.allowNativeRun) {
-    throw new AppError('Native execution is disabled', { status: 403, code: 'RUN_DISABLED' });
+/**
+ * Back end: student LLVM IR -> llc .s -> object -> executable. Returns true when an
+ * executable was produced. Sets job.status on failure.
+ */
+async function buildBackend(ctx, { emitExecutable = true, timings = null } = {}) {
+  const { job, dir, tracker } = ctx;
+  const time = async (key, fn) => {
+    const t0 = Date.now();
+    const r = await fn();
+    if (timings) timings[key] = Date.now() - t0;
+    return r;
+  };
+
+  job.stages.llvm_ir = stageRecord(STAGE.running);
+  const ll = await time('llvmMs', () => cc(ctx, ['--emit-backend-ir', ctx.src, '-o', 'output.ll']));
+  if (tracker?.cancelled) return false;
+  if (ll.exitCode !== 0 || ll.spawnError) {
+    job.stages.llvm_ir = stageRecord(STAGE.failed);
+    job.diagnostics.push(...parseDiagnostics(ll.stderr));
+    skipBackend(job, 'llvm_ir');
+    job.status = ll.spawnError ? 'infrastructure_error' : 'compile_error';
+    job.compilerExit = ll.exitCode;
+    return false;
   }
-  validateSource(source);
+  job.llvmIr = await readTextIfExists(path.join(dir, 'output.ll'));
+  job.stages.llvm_ir = stageRecord(STAGE.passed);
+  job.artifacts.push(await fileMeta(path.join(dir, 'output.ll'), 'llvm_ir'));
+
+  job.stages.assembly = stageRecord(STAGE.running);
+  const asm = await time('assemblyMs', () => cc(ctx, [ctx.src, '-o', 'output.s']));
+  job.compilerExit = asm.exitCode;
+  job.logs.stderr += asm.stderr || '';
+  if (tracker?.cancelled) return false;
+  if (asm.exitCode !== 0 || asm.spawnError) {
+    job.stages.assembly = stageRecord(STAGE.failed);
+    job.diagnostics.push(...parseDiagnostics(asm.stderr));
+    job.assembly = await readTextIfExists(path.join(dir, 'output.s'));
+    if (job.assembly) job.artifacts.push(await fileMeta(path.join(dir, 'output.s'), 'assembly'));
+    skipBackend(job, 'assembly');
+    job.status = asm.spawnError ? 'infrastructure_error' : 'compile_error';
+    return false;
+  }
+  job.assembly = await readTextIfExists(path.join(dir, 'output.s'));
+  job.stages.assembly = stageRecord(STAGE.passed);
+  job.artifacts.push(await fileMeta(path.join(dir, 'output.s'), 'assembly'));
+
+  if (!emitExecutable) return true;
+
+  job.stages.object = stageRecord(STAGE.running);
+  const obj = await time('objectMs', () => ctx.ex.cc(['-c', 'output.s', '-o', 'output.o']));
+  if (tracker?.cancelled) return false;
+  if (obj.exitCode !== 0 || obj.spawnError) {
+    job.stages.object = stageRecord(STAGE.failed, { error: obj.stderr || obj.error });
+    job.stages.executable = stageRecord(STAGE.skipped);
+    job.stages.run = stageRecord(STAGE.skipped);
+    job.status = 'link_error';
+    return false;
+  }
+  job.stages.object = stageRecord(STAGE.passed);
+  job.artifacts.push(await fileMeta(path.join(dir, 'output.o'), 'object'));
+
+  job.stages.executable = stageRecord(STAGE.running);
+  // Extended C programs may call <math.h>; link libm. C Minor links no library (EXT-010).
+  const linkArgs = ['-no-pie', 'output.o', '-o', EXE_NAME, ...(ctx.lang === 'c17' ? ['-lm'] : [])];
+  const link = await time('linkMs', () => ctx.ex.cc(linkArgs));
+  if (tracker?.cancelled) return false;
+  if (link.exitCode !== 0 || link.spawnError) {
+    job.stages.executable = stageRecord(STAGE.failed, { error: link.stderr || link.error });
+    job.stages.run = stageRecord(STAGE.skipped);
+    job.status = 'link_error';
+    return false;
+  }
+  job.stages.executable = stageRecord(STAGE.passed);
+  job.artifacts.push(await fileMeta(path.join(dir, EXE_NAME), 'executable'));
+  return true;
+}
+
+export async function compileSource(source, { emitExecutable = true, lang = 'cminor' } = {}) {
+  return withJob(source, lang, undefined, async (ctx) => {
+    const { job } = ctx;
+    const started = Date.now();
+    const analyzed = await analyzeSourceInner(ctx);
+    if (job.status === 'infrastructure_error') {
+      throw infrastructureError(job, ctx.lastInfra || { error: 'COMPILER_UNAVAILABLE' });
+    }
+    if (analyzed === true && (await buildBackend(ctx, { emitExecutable, timings: job.timings }))) {
+      job.status = 'ok';
+    } else if (job.status === 'running') {
+      job.status = 'compile_error';
+    }
+    job.durationMs = Date.now() - started;
+    setJob(job.jobId, job);
+    return job;
+  });
+}
+
+export async function runSource(source, { tracker, lang = 'cminor', stdin = '' } = {}) {
+  if (!runEnabled()) {
+    throw new AppError(
+      config.allowNativeRun
+        ? 'Running programs requires the Docker sandbox (Docker is unavailable). Set ALLOW_UNSANDBOXED_RUN=1 only on a trusted machine.'
+        : 'Native execution is disabled',
+      { status: 403, code: 'RUN_DISABLED' },
+    );
+  }
   const procTracker = tracker || createProcessTracker();
 
-  return withConcurrency(async () => {
-    await ensureJobsRoot();
-    const job = baseJob(source);
-    const dir = jobDir(job.jobId);
-    const srcPath = await writeJobSource(dir, source);
+  return withJob(source, lang, procTracker, async (ctx) => {
+    const { job } = ctx;
     const started = Date.now();
     const timings = job.timings;
     setJob(job.jobId, job);
 
     const tFront = Date.now();
-    const okFront = await analyzeSourceInner(job, srcPath, dir, procTracker);
+    const okFront = await analyzeSourceInner(ctx);
     timings.frontendMs = Date.now() - tFront;
     if (procTracker.cancelled) {
       setJob(job.jobId, markCancelled(job, timings, started));
       return job;
     }
-    if (!okFront) {
-      job.durationMs = Date.now() - started;
-      timings.totalMs = job.durationMs;
-      setJob(job.jobId, job);
-      return job;
+    if (job.status === 'infrastructure_error') {
+      throw infrastructureError(job, ctx.lastInfra || { error: 'COMPILER_UNAVAILABLE' });
     }
-
-    const llPath = path.join(dir, 'output.ll');
-    const sPath = path.join(dir, 'output.s');
-    const oPath = path.join(dir, 'output.o');
-    const exePath = path.join(dir, EXE_NAME);
-
-    job.stages.llvm_ir = stageRecord(STAGE.running);
-    const tLl = Date.now();
-    const ll = await runCminorcc(['--emit-backend-ir', srcPath, '-o', llPath], {
-      cwd: dir,
-      tracker: procTracker,
-    });
-    timings.llvmMs = Date.now() - tLl;
+    const built = okFront && (await buildBackend(ctx, { timings }));
     if (procTracker.cancelled) {
       setJob(job.jobId, markCancelled(job, timings, started));
       return job;
     }
-    if (ll.exitCode !== 0 || ll.spawnError) {
-      job.stages.llvm_ir = stageRecord(STAGE.failed);
-      job.diagnostics.push(...parseDiagnostics(ll.stderr));
-      skipBackend(job, 'llvm_ir');
-      job.status = ll.spawnError ? 'infrastructure_error' : 'compile_error';
-      job.compilerExit = ll.exitCode;
-      job.durationMs = Date.now() - started;
-      timings.totalMs = job.durationMs;
-      setJob(job.jobId, job);
-      return job;
-    }
-    job.llvmIr = await readTextIfExists(llPath);
-    job.stages.llvm_ir = stageRecord(STAGE.passed);
-    job.artifacts.push(await fileMeta(llPath, 'llvm_ir'));
-
-    job.stages.assembly = stageRecord(STAGE.running);
-    const tAsm = Date.now();
-    const asm = await runCminorcc([srcPath, '-o', sPath], { cwd: dir, tracker: procTracker });
-    timings.assemblyMs = Date.now() - tAsm;
-    job.compilerExit = asm.exitCode;
-    if (procTracker.cancelled) {
-      setJob(job.jobId, markCancelled(job, timings, started));
-      return job;
-    }
-    if (asm.exitCode !== 0 || asm.spawnError) {
-      job.stages.assembly = stageRecord(STAGE.failed);
-      job.diagnostics.push(...parseDiagnostics(asm.stderr));
-      job.assembly = await readTextIfExists(sPath);
-      skipBackend(job, 'assembly');
-      job.status = asm.spawnError ? 'infrastructure_error' : 'compile_error';
-      job.durationMs = Date.now() - started;
-      timings.totalMs = job.durationMs;
-      setJob(job.jobId, job);
-      return job;
-    }
-    job.assembly = await readTextIfExists(sPath);
-    job.stages.assembly = stageRecord(STAGE.passed);
-    job.artifacts.push(await fileMeta(sPath, 'assembly'));
-
-    job.stages.object = stageRecord(STAGE.running);
-    const tObj = Date.now();
-    const obj = await runGcc(['-c', sPath, '-o', oPath], { cwd: dir, tracker: procTracker });
-    timings.objectMs = Date.now() - tObj;
-    if (procTracker.cancelled) {
-      setJob(job.jobId, markCancelled(job, timings, started));
-      return job;
-    }
-    if (obj.exitCode !== 0 || obj.spawnError) {
-      job.stages.object = stageRecord(STAGE.failed, { error: obj.stderr || obj.error });
-      job.stages.executable = stageRecord(STAGE.skipped);
+    if (!built) {
+      if (job.status === 'running') job.status = 'compile_error';
       job.stages.run = stageRecord(STAGE.skipped);
-      job.status = 'link_error';
       job.durationMs = Date.now() - started;
       timings.totalMs = job.durationMs;
       setJob(job.jobId, job);
       return job;
     }
-    job.stages.object = stageRecord(STAGE.passed);
-    job.artifacts.push(await fileMeta(oPath, 'object'));
-
-    job.stages.executable = stageRecord(STAGE.running);
-    const tLink = Date.now();
-    const link = await runGcc(['-no-pie', oPath, '-o', exePath], { cwd: dir, tracker: procTracker });
-    timings.linkMs = Date.now() - tLink;
-    if (procTracker.cancelled) {
-      setJob(job.jobId, markCancelled(job, timings, started));
-      return job;
-    }
-    if (link.exitCode !== 0 || link.spawnError) {
-      job.stages.executable = stageRecord(STAGE.failed, { error: link.stderr || link.error });
-      job.stages.run = stageRecord(STAGE.skipped);
-      job.status = 'link_error';
-      job.durationMs = Date.now() - started;
-      timings.totalMs = job.durationMs;
-      setJob(job.jobId, job);
-      return job;
-    }
-    job.stages.executable = stageRecord(STAGE.passed);
-    job.artifacts.push(await fileMeta(exePath, 'executable'));
 
     job.stages.run = stageRecord(STAGE.running);
     const tRun = Date.now();
-    const run = await runProcess(exePath, [], {
-      cwd: dir,
-      timeoutMs: config.runTimeoutMs,
-      tracker: procTracker,
-    });
+    const run = await ctx.ex.runProgram(EXE_NAME, { input: stdin, timeoutMs: config.runTimeoutMs });
     timings.runMs = Date.now() - tRun;
+    normalizeNativeExit(run);
     job.runtimeExit = run.exitCode;
     job.execution = {
       exitCode: run.exitCode,
@@ -793,8 +914,12 @@ export async function runSource(source, { tracker } = {}) {
       cancelled: Boolean(run.cancelled),
       truncated: Boolean(run.truncated),
       durationMs: run.durationMs,
+      nativeExitCode: run.nativeExitCode ?? run.exitCode,
       stdout: run.stdout || '',
       stderr: run.stderr || '',
+      stdinBytes: Buffer.byteLength(stdin, 'utf8'),
+      sandbox: ctx.ex.kind,
+      limits: sandboxLimits(),
       outcome: run.timedOut
         ? 'timeout'
         : run.cancelled
@@ -820,7 +945,7 @@ export async function runSource(source, { tracker } = {}) {
       job.stages.run = stageRecord(STAGE.failed, { error: run.signal });
       job.status = 'run_error';
     } else {
-      // Process finished; non-zero exit is a valid C Minor program result, not a crash.
+      // Process finished; a non-zero exit is a valid program result, not a crash.
       job.stages.run = stageRecord(STAGE.passed);
       job.status = 'ok';
     }
@@ -836,7 +961,6 @@ const ARTIFACT_FILES = {
   assembly: 'output.s',
   object: 'output.o',
   executable: EXE_NAME,
-  source: 'input.cm',
 };
 
 export async function getArtifact(jobId, type) {
@@ -847,7 +971,7 @@ export async function getArtifact(jobId, type) {
   if (Date.now() - job.createdAt > config.artifactTtlMs) {
     throw new AppError('Artifact expired', { status: 410, code: 'ARTIFACT_EXPIRED' });
   }
-  const file = ARTIFACT_FILES[type];
+  const file = type === 'source' ? SOURCE_NAME[job.lang || 'cminor'] : ARTIFACT_FILES[type];
   if (!file) {
     throw new AppError('Unknown artifact type', { status: 400, code: 'INVALID_ARTIFACT_TYPE' });
   }
@@ -868,6 +992,8 @@ export function publicJobView(job) {
   if (!job) return null;
   return {
     jobId: job.jobId,
+    lang: job.lang || 'cminor',
+    sandbox: job.sandbox || config.executor,
     sourceHash: job.sourceHash,
     status: job.status,
     compilerVersion: job.compilerVersion,
@@ -888,6 +1014,7 @@ export function publicJobView(job) {
           instructions: job.studentIr.instructions,
         }
       : null,
+    optimizedIr: job.optimizedIr || null,
     cfg: job.cfg,
     llvmIr: job.llvmIr,
     assembly: job.assembly,

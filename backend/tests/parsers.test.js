@@ -29,6 +29,33 @@ describe('parsers', () => {
     assert.equal(syms[1].scope, 1);
   });
 
+  it('parses Extended C symbol kinds (global, typedef, enumconst, struct)', () => {
+    const syms = parseSymbols(
+      [
+        'global unsigned_long counter scope=0 @2:15',
+        'typedef struct_Point Point scope=0 @3:3',
+        'enumconst int RED scope=0 @4:8',
+        'struct struct_Point Point scope=0 @1:8',
+        'function int main(void) scope=0 defined=true @6:5',
+        'param const_char* s scope=1 @7:22',
+      ].join('\n'),
+    );
+    assert.deepEqual(
+      syms.map((s) => [s.kind, s.type, s.name]),
+      [
+        ['global', 'unsigned_long', 'counter'],
+        ['typedef', 'struct_Point', 'Point'],
+        ['enumconst', 'int', 'RED'],
+        ['struct', 'struct_Point', 'Point'],
+        ['function', 'int', 'main'],
+        ['param', 'const_char*', 's'],
+      ],
+    );
+    assert.equal(syms[0].line, 2);
+    assert.equal(syms[0].column, 15);
+    assert.ok(syms.every((s) => s.kind !== 'unknown'));
+  });
+
   it('builds CFG from student IR', () => {
     const ir = parseStudentIr(`# C Minor Student IR
 func int @main(void) {

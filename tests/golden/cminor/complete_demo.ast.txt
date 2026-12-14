@@ -1,0 +1,38 @@
+Program @1:1
+  FunctionDef int add(int a, int b) @1:1
+    Block @1:23
+      Return @2:5
+        Binary + @2:12
+          Var a @2:12
+          Var b @2:16
+  FunctionDef int main(void) @5:1
+    Block @5:16
+      LocalDecl int sum = @6:9
+        IntLit 0 @6:15
+      For @8:5
+        LocalDecl int i = @8:14
+          IntLit 1 @8:18
+        Binary <= @8:21
+          Var i @8:21
+          IntLit 5 @8:26
+        Assign @8:29
+          Var i @8:29
+          Binary + @8:33
+            Var i @8:33
+            IntLit 1 @8:37
+        Block @8:40
+          ExprStmt @9:9
+            Assign @9:9
+              Var sum @9:9
+              Call add @9:15
+                Var sum @9:19
+                Var i @9:24
+      If @12:5
+        Binary != @12:9
+          Var sum @12:9
+          IntLit 15 @12:16
+        Block @12:20
+          Return @13:9
+            IntLit 1 @13:16
+      Return @16:5
+        IntLit 0 @16:12
