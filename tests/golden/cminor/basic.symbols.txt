@@ -1,0 +1,2 @@
+# Symbols
+function int main(void) scope=0 defined=true @1:1

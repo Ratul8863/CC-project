@@ -26,3 +26,6 @@ frontend/.playwright/
 
 # Ephemeral API probe files
 outputs/verification/tmp_*.json
+
+# Golden reference outputs are source-controlled test data
+!tests/golden/**/*.ll

@@ -1,0 +1,27 @@
+Program @1:1
+  FunctionDef int main(void) @1:1
+    Block @1:16
+      LocalDecl int q = @2:9
+        Binary / @2:13
+          IntLit 17 @2:13
+          Unary - @2:18
+            IntLit 3 @2:19
+      LocalDecl int r = @3:9
+        Binary % @3:13
+          IntLit 17 @3:13
+          IntLit 3 @3:18
+      If @4:5
+        Binary != @4:9
+          Var q @4:9
+          Unary - @4:14
+            IntLit 5 @4:15
+        Return @4:18
+          IntLit 1 @4:25
+      If @5:5
+        Binary != @5:9
+          Var r @5:9
+          IntLit 2 @5:14
+        Return @5:17
+          IntLit 2 @5:24
+      Return @6:5
+        IntLit 0 @6:12

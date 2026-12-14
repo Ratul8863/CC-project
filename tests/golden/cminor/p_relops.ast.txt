@@ -1,0 +1,53 @@
+Program @1:1
+  FunctionDef int main(void) @1:1
+    Block @1:16
+      If @2:5
+        Unary ! @2:9
+          Group @2:10
+            Binary < @2:11
+              IntLit 1 @2:11
+              IntLit 2 @2:15
+        Return @2:19
+          IntLit 1 @2:26
+      If @3:5
+        Unary ! @3:9
+          Group @3:10
+            Binary <= @3:11
+              IntLit 2 @3:11
+              IntLit 2 @3:16
+        Return @3:20
+          IntLit 2 @3:27
+      If @4:5
+        Unary ! @4:9
+          Group @4:10
+            Binary > @4:11
+              IntLit 3 @4:11
+              IntLit 2 @4:15
+        Return @4:19
+          IntLit 3 @4:26
+      If @5:5
+        Unary ! @5:9
+          Group @5:10
+            Binary >= @5:11
+              IntLit 3 @5:11
+              IntLit 3 @5:16
+        Return @5:20
+          IntLit 4 @5:27
+      If @6:5
+        Unary ! @6:9
+          Group @6:10
+            Binary == @6:11
+              IntLit 4 @6:11
+              IntLit 4 @6:16
+        Return @6:20
+          IntLit 5 @6:27
+      If @7:5
+        Unary ! @7:9
+          Group @7:10
+            Binary != @7:11
+              IntLit 4 @7:11
+              IntLit 5 @7:16
+        Return @7:20
+          IntLit 6 @7:27
+      Return @8:5
+        IntLit 0 @8:12

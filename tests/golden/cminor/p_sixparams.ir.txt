@@ -1,0 +1,38 @@
+# C Minor Student IR
+func int @sum6(a.p1, b.p2, c.p3, d.p4, e.p5, f.p6) {
+entry:
+  alloca %a.p1
+  store arg0 -> %a.p1
+  alloca %b.p2
+  store arg1 -> %b.p2
+  alloca %c.p3
+  store arg2 -> %c.p3
+  alloca %d.p4
+  store arg3 -> %d.p4
+  alloca %e.p5
+  store arg4 -> %e.p5
+  alloca %f.p6
+  store arg5 -> %f.p6
+  t1 = load %a.p1
+  t2 = load %b.p2
+  t3 = add t1, t2
+  t4 = load %c.p3
+  t5 = add t3, t4
+  t6 = load %d.p4
+  t7 = add t5, t6
+  t8 = load %e.p5
+  t9 = add t7, t8
+  t10 = load %f.p6
+  t11 = add t9, t10
+  ret t11
+}
+func int @main(void) {
+entry:
+  t1 = call @sum6(1, 2, 3, 4, 5, 6)
+  t2 = ne t1, 21
+  br t2, if.then1, if.join3
+if.then1:
+  ret 1
+if.join3:
+  ret 0
+}

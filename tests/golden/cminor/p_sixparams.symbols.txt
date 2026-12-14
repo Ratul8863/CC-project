@@ -1,0 +1,9 @@
+# Symbols
+function int sum6(int, int, int, int, int, int) scope=0 defined=true @1:1
+function int main(void) scope=0 defined=true @4:1
+param int a scope=1 @1:10
+param int b scope=1 @1:17
+param int c scope=1 @1:24
+param int d scope=1 @1:31
+param int e scope=1 @1:38
+param int f scope=1 @1:45

@@ -1,0 +1,68 @@
+# C Minor Student IR
+func int @main(void) {
+  locals: sc.1, sc.2, sc.3, sc.4
+entry:
+  alloca %sc.1
+  br 1, sc.rhs4, sc.false6
+sc.false6:
+  store 0 -> %sc.1
+  jmp sc.join5
+sc.rhs4:
+  t1 = ne 2, 0
+  store t1 -> %sc.1
+  jmp sc.join5
+sc.join5:
+  t2 = load %sc.1
+  t3 = not t2
+  br t3, if.then1, if.join3
+if.then1:
+  ret 1
+if.join3:
+  alloca %sc.2
+  br 0, sc.rhs10, sc.false12
+sc.false12:
+  store 0 -> %sc.2
+  jmp sc.join11
+sc.rhs10:
+  t4 = ne 1, 0
+  store t4 -> %sc.2
+  jmp sc.join11
+sc.join11:
+  t5 = load %sc.2
+  br t5, if.then7, if.join9
+if.then7:
+  ret 2
+if.join9:
+  alloca %sc.3
+  br 0, sc.true18, sc.rhs16
+sc.true18:
+  store 1 -> %sc.3
+  jmp sc.join17
+sc.rhs16:
+  t6 = ne 1, 0
+  store t6 -> %sc.3
+  jmp sc.join17
+sc.join17:
+  t7 = load %sc.3
+  t8 = not t7
+  br t8, if.then13, if.join15
+if.then13:
+  ret 3
+if.join15:
+  alloca %sc.4
+  br 0, sc.true24, sc.rhs22
+sc.true24:
+  store 1 -> %sc.4
+  jmp sc.join23
+sc.rhs22:
+  t9 = ne 0, 0
+  store t9 -> %sc.4
+  jmp sc.join23
+sc.join23:
+  t10 = load %sc.4
+  br t10, if.then19, if.join21
+if.then19:
+  ret 4
+if.join21:
+  ret 0
+}

@@ -1,0 +1,25 @@
+# C Minor Student IR
+func int @main(void) {
+  locals: i.1
+entry:
+  alloca %i.1
+  store 0 -> %i.1
+  jmp while.cond1
+while.cond1:
+  t1 = load %i.1
+  t2 = slt t1, 4
+  br t2, while.body2, while.end3
+while.body2:
+  t3 = load %i.1
+  t4 = add t3, 1
+  store t4 -> %i.1
+  jmp while.cond1
+while.end3:
+  t5 = load %i.1
+  t6 = ne t5, 4
+  br t6, if.then4, if.join6
+if.then4:
+  ret 1
+if.join6:
+  ret 0
+}

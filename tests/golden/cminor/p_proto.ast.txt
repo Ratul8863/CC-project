@@ -1,0 +1,20 @@
+Program @1:1
+  FunctionDecl int add(int a, int b) @1:1
+  FunctionDef int main(void) @2:1
+    Block @2:16
+      If @3:5
+        Binary != @3:9
+          Call add @3:9
+            IntLit 2 @3:13
+            IntLit 3 @3:16
+          IntLit 5 @3:22
+        Return @3:25
+          IntLit 1 @3:32
+      Return @4:5
+        IntLit 0 @4:12
+  FunctionDef int add(int a, int b) @6:1
+    Block @6:23
+      Return @6:25
+        Binary + @6:32
+          Var a @6:32
+          Var b @6:36

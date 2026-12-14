@@ -1,0 +1,47 @@
+Program @1:1
+  FunctionDecl int is_even(int n) @1:1
+  FunctionDecl int is_odd(int n) @2:1
+  FunctionDef int is_even(int n) @4:1
+    Block @4:20
+      If @5:5
+        Binary == @5:9
+          Var n @5:9
+          IntLit 0 @5:14
+        Return @5:17
+          IntLit 1 @5:24
+      Return @6:5
+        Call is_odd @6:12
+          Binary - @6:19
+            Var n @6:19
+            IntLit 1 @6:23
+  FunctionDef int is_odd(int n) @8:1
+    Block @8:19
+      If @9:5
+        Binary == @9:9
+          Var n @9:9
+          IntLit 0 @9:14
+        Return @9:17
+          IntLit 0 @9:24
+      Return @10:5
+        Call is_even @10:12
+          Binary - @10:20
+            Var n @10:20
+            IntLit 1 @10:24
+  FunctionDef int main(void) @12:1
+    Block @12:16
+      If @13:5
+        Binary != @13:9
+          Call is_even @13:9
+            IntLit 4 @13:17
+          IntLit 1 @13:23
+        Return @13:26
+          IntLit 1 @13:33
+      If @14:5
+        Binary != @14:9
+          Call is_odd @14:9
+            IntLit 5 @14:16
+          IntLit 1 @14:22
+        Return @14:25
+          IntLit 1 @14:32
+      Return @15:5
+        IntLit 0 @15:12

@@ -1,0 +1,29 @@
+# C Minor Student IR
+func int @bump(x.p1) {
+entry:
+  alloca %x.p1
+  store arg0 -> %x.p1
+  t1 = load %x.p1
+  t2 = add t1, 1
+  ret t2
+}
+func int @main(void) {
+  locals: a.1, b.2
+entry:
+  alloca %a.1
+  store 1 -> %a.1
+  alloca %b.2
+  t1 = load %a.1
+  t2 = call @bump(t1)
+  t3 = load %a.1
+  t4 = call @bump(t3)
+  t5 = add t2, t4
+  store t5 -> %b.2
+  t6 = load %b.2
+  t7 = ne t6, 4
+  br t7, if.then1, if.join3
+if.then1:
+  ret 1
+if.join3:
+  ret 0
+}

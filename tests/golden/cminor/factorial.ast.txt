@@ -1,0 +1,27 @@
+Program @1:1
+  FunctionDef int fact(int n) @1:1
+    Block @1:17
+      If @2:5
+        Binary <= @2:9
+          Var n @2:9
+          IntLit 1 @2:14
+        Return @2:17
+          IntLit 1 @2:24
+      Return @3:5
+        Binary * @3:12
+          Var n @3:12
+          Call fact @3:16
+            Binary - @3:21
+              Var n @3:21
+              IntLit 1 @3:25
+  FunctionDef int main(void) @5:1
+    Block @5:16
+      If @6:5
+        Binary != @6:9
+          Call fact @6:9
+            IntLit 5 @6:14
+          IntLit 120 @6:20
+        Return @6:25
+          IntLit 1 @6:32
+      Return @7:5
+        IntLit 0 @7:12

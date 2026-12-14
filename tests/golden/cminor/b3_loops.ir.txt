@@ -1,0 +1,84 @@
+# C Minor Student IR
+func int @main(void) {
+  locals: sum.1, touched.2, i.3, sum.4, sc.5, sc.6
+entry:
+  alloca %sum.1
+  store 0 -> %sum.1
+  alloca %touched.2
+  store 0 -> %touched.2
+  alloca %i.3
+  store 1 -> %i.3
+  jmp for.cond1
+for.cond1:
+  t1 = load %i.3
+  t2 = sle t1, 5
+  br t2, for.body2, for.end4
+for.body2:
+  t3 = load %i.3
+  t4 = eq t3, 3
+  br t4, if.then5, if.join7
+if.then5:
+  jmp for.step3
+if.join7:
+  alloca %sum.4
+  store 9 -> %sum.4
+  t5 = load %sum.4
+  t6 = add t5, 1
+  store t6 -> %sum.4
+  t7 = load %sum.1
+  t8 = load %i.3
+  t9 = add t7, t8
+  store t9 -> %sum.1
+  jmp for.step3
+for.step3:
+  t10 = load %i.3
+  t11 = add t10, 1
+  store t11 -> %i.3
+  jmp for.cond1
+for.end4:
+  alloca %sc.5
+  br 0, sc.rhs11, sc.false13
+sc.false13:
+  store 0 -> %sc.5
+  jmp sc.join12
+sc.rhs11:
+  store 1 -> %touched.2
+  t12 = ne 1, 0
+  store t12 -> %sc.5
+  jmp sc.join12
+sc.join12:
+  t13 = load %sc.5
+  br t13, if.then8, if.join10
+if.then8:
+  ret 1
+if.join10:
+  alloca %sc.6
+  br 1, sc.true19, sc.rhs17
+sc.true19:
+  store 1 -> %sc.6
+  jmp sc.join18
+sc.rhs17:
+  store 2 -> %touched.2
+  t14 = ne 2, 0
+  store t14 -> %sc.6
+  jmp sc.join18
+sc.join18:
+  t15 = load %sc.6
+  br t15, if.then14, if.join16
+if.then14:
+  jmp if.join16
+if.join16:
+  t16 = load %sum.1
+  t17 = ne t16, 12
+  br t17, if.then20, if.join22
+if.then20:
+  ret 1
+if.join22:
+  t18 = load %touched.2
+  t19 = ne t18, 0
+  br t19, if.then23, if.join25
+if.then23:
+  ret 1
+if.join25:
+  ret 0
+}

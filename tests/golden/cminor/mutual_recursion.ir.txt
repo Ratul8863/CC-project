@@ -1,0 +1,47 @@
+# C Minor Student IR
+func int @is_even(n.p1) {
+entry:
+  alloca %n.p1
+  store arg0 -> %n.p1
+  t1 = load %n.p1
+  t2 = eq t1, 0
+  br t2, if.then1, if.join3
+if.then1:
+  ret 1
+if.join3:
+  t3 = load %n.p1
+  t4 = sub t3, 1
+  t5 = call @is_odd(t4)
+  ret t5
+}
+func int @is_odd(n.p1) {
+entry:
+  alloca %n.p1
+  store arg0 -> %n.p1
+  t1 = load %n.p1
+  t2 = eq t1, 0
+  br t2, if.then1, if.join3
+if.then1:
+  ret 0
+if.join3:
+  t3 = load %n.p1
+  t4 = sub t3, 1
+  t5 = call @is_even(t4)
+  ret t5
+}
+func int @main(void) {
+entry:
+  t1 = call @is_even(4)
+  t2 = ne t1, 1
+  br t2, if.then1, if.join3
+if.then1:
+  ret 1
+if.join3:
+  t3 = call @is_odd(5)
+  t4 = ne t3, 1
+  br t4, if.then4, if.join6
+if.then4:
+  ret 1
+if.join6:
+  ret 0
+}

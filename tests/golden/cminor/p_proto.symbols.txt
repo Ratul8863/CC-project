@@ -1,0 +1,5 @@
+# Symbols
+function int add(int, int) scope=0 defined=true @6:1
+function int main(void) scope=0 defined=true @2:1
+param int a scope=2 @6:9
+param int b scope=2 @6:16

@@ -1,0 +1,58 @@
+# C Minor Student IR
+func int @main(void) {
+  locals: a0.1, a1.2, a2.3, a3.4, a4.5, a5.6, a6.7, a7.8, a8.9, a9.10, b0.11, b1.12, b2.13, b3.14, b4.15, b5.16, b6.17, b7.18, b8.19, b9.20
+entry:
+  alloca %a0.1
+  store 0 -> %a0.1
+  alloca %a1.2
+  store 1 -> %a1.2
+  alloca %a2.3
+  store 2 -> %a2.3
+  alloca %a3.4
+  store 3 -> %a3.4
+  alloca %a4.5
+  store 4 -> %a4.5
+  alloca %a5.6
+  store 5 -> %a5.6
+  alloca %a6.7
+  store 6 -> %a6.7
+  alloca %a7.8
+  store 7 -> %a7.8
+  alloca %a8.9
+  store 8 -> %a8.9
+  alloca %a9.10
+  store 9 -> %a9.10
+  alloca %b0.11
+  store 10 -> %b0.11
+  alloca %b1.12
+  store 11 -> %b1.12
+  alloca %b2.13
+  store 12 -> %b2.13
+  alloca %b3.14
+  store 13 -> %b3.14
+  alloca %b4.15
+  store 14 -> %b4.15
+  alloca %b5.16
+  store 15 -> %b5.16
+  alloca %b6.17
+  store 16 -> %b6.17
+  alloca %b7.18
+  store 17 -> %b7.18
+  alloca %b8.19
+  store 18 -> %b8.19
+  alloca %b9.20
+  store 19 -> %b9.20
+  t1 = load %a0.1
+  t2 = load %a9.10
+  t3 = add t1, t2
+  t4 = load %b0.11
+  t5 = add t3, t4
+  t6 = load %b9.20
+  t7 = add t5, t6
+  t8 = ne t7, 38
+  br t8, if.then1, if.join3
+if.then1:
+  ret 1
+if.join3:
+  ret 0
+}

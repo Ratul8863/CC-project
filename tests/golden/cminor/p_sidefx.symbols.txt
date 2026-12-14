@@ -1,0 +1,6 @@
+# Symbols
+function int bump(int) scope=0 defined=true @1:1
+function int main(void) scope=0 defined=true @2:1
+param int x scope=1 @1:10
+local int a scope=2 @3:9
+local int b scope=2 @4:9

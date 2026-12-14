@@ -1,0 +1,5 @@
+# C Minor Student IR
+func int @main(void) {
+entry:
+  ret 0
+}

@@ -1,0 +1,24 @@
+Program @1:1
+  FunctionDef int main(void) @1:1
+    Block @1:16
+      LocalDecl int i = @2:9
+        IntLit 0 @2:13
+      While @3:5
+        Binary < @3:12
+          Var i @3:12
+          IntLit 4 @3:16
+        Block @3:19
+          ExprStmt @4:9
+            Assign @4:9
+              Var i @4:9
+              Binary + @4:13
+                Var i @4:13
+                IntLit 1 @4:17
+      If @6:5
+        Binary != @6:9
+          Var i @6:9
+          IntLit 4 @6:14
+        Return @6:17
+          IntLit 1 @6:24
+      Return @7:5
+        IntLit 0 @7:12

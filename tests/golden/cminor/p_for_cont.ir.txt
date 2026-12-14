@@ -1,0 +1,39 @@
+# C Minor Student IR
+func int @main(void) {
+  locals: s.1, i.2
+entry:
+  alloca %s.1
+  store 0 -> %s.1
+  alloca %i.2
+  store 0 -> %i.2
+  jmp for.cond1
+for.cond1:
+  t1 = load %i.2
+  t2 = slt t1, 5
+  br t2, for.body2, for.end4
+for.body2:
+  t3 = load %i.2
+  t4 = eq t3, 2
+  br t4, if.then5, if.join7
+if.then5:
+  jmp for.step3
+if.join7:
+  t5 = load %s.1
+  t6 = load %i.2
+  t7 = add t5, t6
+  store t7 -> %s.1
+  jmp for.step3
+for.step3:
+  t8 = load %i.2
+  t9 = add t8, 1
+  store t9 -> %i.2
+  jmp for.cond1
+for.end4:
+  t10 = load %s.1
+  t11 = ne t10, 8
+  br t11, if.then8, if.join10
+if.then8:
+  ret 1
+if.join10:
+  ret 0
+}
