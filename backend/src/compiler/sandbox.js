@@ -62,7 +62,13 @@ export function buildDockerRunArgs({ jobId, hostDir, image = config.runnerImage,
 
 /** Pure: argv for running the user program under the cmrun supervisor. */
 export function buildDockerExecProgramArgs({ jobId, timeoutMs, statusFile, exe = './program' }) {
-  return ['exec', '-i', `${SANDBOX_CONTAINER_PREFIX}${jobId}`, 'cmrun', String(timeoutMs), `/job/${statusFile}`, exe];
+  // CMRUN_WRITABLE: the program may write only to /tmp (size-capped tmpfs) and existing
+  // /dev files; /job (host-mounted, holds the artifacts) becomes read-only for it (Landlock).
+  return [
+    'exec', '-i',
+    '-e', 'CMRUN_WRITABLE=/tmp', '-e', 'CMRUN_WRITE_DEVS=1', '-e', 'TMPDIR=/tmp',
+    `${SANDBOX_CONTAINER_PREFIX}${jobId}`, 'cmrun', String(timeoutMs), `/job/${statusFile}`, exe,
+  ];
 }
 
 export function sandboxLimits() {

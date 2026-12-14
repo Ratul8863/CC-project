@@ -65,7 +65,11 @@ describe('docker sandbox argv', () => {
 
   it('runs the program under the cmrun supervisor with a timeout', () => {
     const e = buildDockerExecProgramArgs({ jobId: 'j1', timeoutMs: 5000, statusFile: '.cmrun-ab', exe: './program' });
-    assert.deepEqual(e, ['exec', '-i', `${SANDBOX_CONTAINER_PREFIX}j1`, 'cmrun', '5000', '/job/.cmrun-ab', './program']);
+    assert.deepEqual(e, [
+      'exec', '-i',
+      '-e', 'CMRUN_WRITABLE=/tmp', '-e', 'CMRUN_WRITE_DEVS=1', '-e', 'TMPDIR=/tmp',
+      `${SANDBOX_CONTAINER_PREFIX}j1`, 'cmrun', '5000', '/job/.cmrun-ab', './program',
+    ]);
   });
 });
 

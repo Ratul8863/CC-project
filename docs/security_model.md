@@ -48,6 +48,17 @@ Other controls:
   expire with the job (TTL cleanup).
 - No secrets are passed into job containers (no environment is forwarded).
 
+### Program write restriction (Landlock)
+
+The user program is started by `cmrun` with `CMRUN_WRITABLE=/tmp` and `CMRUN_WRITE_DEVS=1`
+(docker and remote executors). Before `exec`, `cmrun` applies a Linux Landlock ruleset (an
+unprivileged LSM; works with `--cap-drop ALL` and `no-new-privileges`): the program may create,
+modify or delete files only beneath `/tmp` (size-capped tmpfs) and may write existing files under
+`/dev` (`/dev/null`, ...). The job directory `/job`, which is host-mounted and holds the source and
+generated artifacts, is read-only for the program, so it can neither tamper with the artifacts the
+Studio serves nor fill the host disk. Reading is unaffected. If Landlock cannot be applied the run
+is refused with `error landlock ...` instead of starting unrestricted.
+
 ## Local executor (`CMINOR_EXECUTOR=local`, or Docker unavailable)
 
 The toolchain runs on the host. **Running user programs is refused** (`403 RUN_DISABLED`)

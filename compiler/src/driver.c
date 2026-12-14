@@ -170,7 +170,7 @@ char *driver_capabilities_text(void) {
            "max_locals_per_block: %d\n"
            "max_line_chars: %d\n"
            "max_functions: %d\n"
-           "optional_extensions: c17 (--lang=c17; Extended C mode, off by default)\n"
+           "optional_extensions: c17 (--lang=c17; Extended C mode, off by default); c17-optimizer (--opt/-O1/--dump-opt-ir, --lang=c17 only)\n"
            "languages: cminor c17\n"
            "excluded: char bool unsigned float double pointers arrays structs unions enums "
            "globals typedef; hex/octal/binary/float/suffixed/string/char literals; ++ -- "
@@ -219,6 +219,17 @@ int driver_run(const CompilerOptions *opts) {
     return DRIVER_EXIT_USAGE;
   }
 
+  if (opts->optimize && !(opts->lang && strcmp(opts->lang, "c17") == 0)) {
+    DiagnosticBag bag;
+    diag_init(&bag);
+    diag_error(&bag, DIAG_COMMAND_ERROR,
+               "--opt/-O1/--dump-opt-ir require --lang=c17; optimization is not part of the C Minor SRS baseline",
+               NULL, 0, 0);
+    diag_print_all(&bag, stderr);
+    diag_free(&bag);
+    return DRIVER_EXIT_USAGE;
+  }
+
   if (opts->help) {
     usage(stdout);
     return DRIVER_EXIT_OK;
@@ -232,17 +243,6 @@ int driver_run(const CompilerOptions *opts) {
     fputs(text, stdout);
     free(text);
     return DRIVER_EXIT_OK;
-  }
-
-  if (opts->optimize && !(opts->lang && strcmp(opts->lang, "c17") == 0)) {
-    DiagnosticBag bag;
-    diag_init(&bag);
-    diag_error(&bag, DIAG_COMMAND_ERROR,
-               "--opt/-O1/--dump-opt-ir require --lang=c17; optimization is not part of the C Minor SRS baseline",
-               NULL, 0, 0);
-    diag_print_all(&bag, stderr);
-    diag_free(&bag);
-    return DRIVER_EXIT_USAGE;
   }
 
   if (!opts->source_path || !valid_source_suffix(opts->source_path)) {
@@ -266,6 +266,16 @@ int driver_run(const CompilerOptions *opts) {
   }
 
   if (opts->lang && strcmp(opts->lang, "c17") == 0) {
+    size_t plen = strlen(opts->source_path);
+    if (plen >= 3 && strcmp(opts->source_path + plen - 3, ".cm") == 0) {
+      /* C Minor input is never preprocessed or widened (SRS OPT-EXT-005) */
+      diag_error(&bag, DIAG_COMMAND_ERROR,
+                 "--lang=c17 compiles .c files; .cm files are C Minor sources (drop --lang=c17)", NULL, 0, 0);
+      diag_print_all(&bag, stderr);
+      source_free(&source);
+      diag_free(&bag);
+      return DRIVER_EXIT_USAGE;
+    }
     int rc = c17_driver_run(opts, &source, &bag);
     source_free(&source);
     diag_free(&bag);

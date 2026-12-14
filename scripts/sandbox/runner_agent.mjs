@@ -176,6 +176,11 @@ async function runJob(body, uid) {
     const before = await snapshot(dir);
     const statusName = `.cmrun-${crypto.randomBytes(8).toString('hex')}`;
     const env = { ...CHILD_ENV, TMPDIR: dir, CMRUN_AS_MB: String(asMb), CMRUN_NPROC: String(NPROC) };
+    if (cmd === 'run') {
+      // user programs may write only to /tmp and existing /dev files (Landlock in cmrun):
+      // their job directory, and so the artifacts sent back, stay as the toolchain left them
+      Object.assign(env, { TMPDIR: '/tmp', CMRUN_WRITABLE: '/tmp', CMRUN_WRITE_DEVS: '1' });
+    }
     const r = await spawnAs(uid, CMRUN, [String(timeoutMs), path.join(dir, statusName), file, ...args], {
       cwd: dir,
       env,
