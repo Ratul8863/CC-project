@@ -255,6 +255,15 @@ void c17_add_type(CNode *n) {
 
 /* ------------------------------------------------------------ const eval */
 
+/* Compile-time conversion of a floating value to an integer type (C17
+ * 6.3.1.4): truncation toward zero. Values in [2^63, 2^64) are representable
+ * only in unsigned 64-bit types and must go through uint64_t, because
+ * converting them to int64_t directly is undefined in the host compiler. */
+static int64_t c17_double_to_int(double d, const CType *to) {
+  if (to->is_unsigned && d >= 9223372036854775808.0) return (int64_t)(uint64_t)d;
+  return (int64_t)d;
+}
+
 static int64_t wrap(int64_t v, CType *t) {
   if (!ty_is_integer(t)) return v;
   if (t->kind == TY_BOOL) return v != 0;
@@ -343,7 +352,10 @@ static int64_t eval(CNode *n, bool *ok) {
   case ND_COMMA: eval(n->lhs, ok); return eval(n->rhs, ok);
   case ND_CAST:
     if (ty_is_integer(n->ty)) {
-      if (ty_is_flonum(n->lhs->ty)) return wrap((int64_t)eval_double(n->lhs, ok), n->ty);
+      if (ty_is_flonum(n->lhs->ty)) {
+        double d = eval_double(n->lhs, ok);
+        return n->ty->kind == TY_BOOL ? d != 0 : wrap(c17_double_to_int(d, n->ty), n->ty);
+      }
       if (n->ty->kind == TY_BOOL) return eval(n->lhs, ok) != 0;
       return wrap(eval(n->lhs, ok), n->ty);
     }
@@ -429,6 +441,16 @@ static void no_void(CNode *n) {
   }
 }
 
+/* Lenient pointee compatibility used for pointer assignment. */
+static bool ptr_pointees_convertible(CType *a, CType *b) {
+  a = ty_unqual(a);
+  b = ty_unqual(b);
+  if (a->kind == TY_VOID || b->kind == TY_VOID) return true;
+  if (ty_is_integer(a) && ty_is_integer(b) && a->size == b->size) return true;
+  if (a->kind == TY_PTR && b->kind == TY_PTR) return ptr_pointees_convertible(a->base, b->base);
+  return ty_compatible(a, b);
+}
+
 /* Constraint check for "simple assignment" (C17 6.5.16.1). */
 static void check_assignable(CNode *at, CType *to, CNode *from, const char *ctx) {
   CType *f = decay(from->ty);
@@ -445,7 +467,15 @@ static void check_assignable(CNode *at, CType *to, CNode *from, const char *ctx)
     return;
   }
   if (to->kind == TY_PTR) {
-    if (f->kind == TY_PTR) return; /* qualifier/pointee mismatches are warnings in common compilers */
+    if (f->kind == TY_PTR) {
+      /* C17 6.5.16.1p1: the pointees must be compatible (qualifiers aside) or
+         one side must be void *. Signedness-only and qualifier differences are
+         accepted, as common compilers only warn about them. */
+      if (!ptr_pointees_convertible(to->base, f->base)) {
+        c17_error_tok(at->tok, DIAG_TYPE_ERROR, "%s: incompatible pointer types ('%s' from '%s')", ctx, ty_str(to), ty_str(f));
+      }
+      return;
+    }
     if (is_null_const(from)) return;
     if (ty_is_integer(f)) {
       c17_error_tok(at->tok, DIAG_TYPE_ERROR, "%s: cannot convert integer to pointer type '%s' without a cast", ctx, ty_str(to));
@@ -507,7 +537,7 @@ static void check_call(CNode *n) {
   }
 }
 
-static void check_expr(CNode *n) {
+static void check_expr_impl(CNode *n) {
   if (!n) return;
   c17_add_type(n);
   switch (n->kind) {
@@ -679,6 +709,28 @@ static void check_expr(CNode *n) {
       break;
     }
   }
+}
+
+/* Later phases (IR building, LLVM lowering) walk expression trees
+ * recursively. A chain such as "x + x + ... + x" with thousands of operands
+ * builds a tree thousands of levels deep and would exhaust the native stack
+ * there, so such trees are rejected here with a LIMIT_ERROR. */
+#define C17_MAX_EXPR_DEPTH 1000
+static int g_expr_depth;
+static bool g_expr_depth_reported;
+
+static void check_expr(CNode *n) {
+  if (!n) return;
+  if (g_expr_depth >= C17_MAX_EXPR_DEPTH) {
+    if (!g_expr_depth_reported) {
+      c17_error_tok(n->tok, DIAG_LIMIT_ERROR, "expression is nested too deeply (more than %d levels)", C17_MAX_EXPR_DEPTH);
+      g_expr_depth_reported = true;
+    }
+    return;
+  }
+  g_expr_depth++;
+  check_expr_impl(n);
+  g_expr_depth--;
 }
 
 /* ----------------------------------------------------------- statements */
@@ -891,6 +943,8 @@ static void check_function(CObj *fn) {
 
 bool c17_sema(CProgram *prog) {
   int before = c17_ctx->error_count;
+  g_expr_depth = 0;
+  g_expr_depth_reported = false;
   c17_flush_deferred();
   bool have_main = false;
   for (CObj *o = prog->globals; o; o = o->next) {

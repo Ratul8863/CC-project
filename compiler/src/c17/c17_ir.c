@@ -165,6 +165,15 @@ static int int_bits(const char *ty) {
   return 0;
 }
 
+/* Compile-time conversion of a floating value to an integer type (C17
+ * 6.3.1.4): truncation toward zero. Values in [2^63, 2^64) are representable
+ * only in unsigned 64-bit types and must go through uint64_t, because
+ * converting them to int64_t directly is undefined in the host compiler. */
+static int64_t c17_double_to_int(double d, const CType *to) {
+  if (to->is_unsigned && d >= 9223372036854775808.0) return (int64_t)(uint64_t)d;
+  return (int64_t)d;
+}
+
 static int64_t wrap_const(int64_t v, const CType *t) {
   if (t->kind == TY_BOOL) return v != 0;
   switch (t->size) {
@@ -245,7 +254,7 @@ static IRV convert(IRV v, CType *from, CType *to) {
       return cast_ins("ptrtoint", v, tt);
     }
     if (!strcmp(ft, "float") || !strcmp(ft, "double")) {
-      if (v.k == V_FCONST) return vconst(wrap_const((int64_t)v.f, to), tt);
+      if (v.k == V_FCONST) return vconst(wrap_const(c17_double_to_int(v.f, to), to), tt);
       return cast_ins(to->is_unsigned ? "fptoui" : "fptosi", v, tt);
     }
     if (v.k == V_CONST) return vconst(wrap_const(wrap_const(v.i, from), to), tt);
@@ -947,7 +956,7 @@ static void sink_scalar(InitSink *s, int off, CType *ty, CNode *e) {
   if (ty_is_flonum(e->ty)) {
     double d;
     ok = const_double(e, &d);
-    v = (int64_t)d;
+    v = ty->kind == TY_BOOL ? d != 0 : c17_double_to_int(d, ty);
   } else {
     v = c17_const_eval(e, &ok);
   }
@@ -1003,16 +1012,19 @@ static void walk_elem(InitSink *s, int off, CType *ty, CNode **cur) {
 static void walk_list(InitSink *s, int off, CType *ty, CNode **cur, bool braced) {
   if (ty->kind == TY_ARRAY) {
     int i = 0;
-    while (*cur && (ty->array_len < 0 || i < ty->array_len)) {
+    while (*cur) {
       CNode *it = *cur;
       if (it->init_index >= 0) {
         if (!braced) return;
+        /* a designator may move back to an earlier element (C17 6.7.9p17) */
         i = it->init_index;
         if (ty->array_len >= 0 && i >= ty->array_len) {
           c17_error_tok(it->tok, DIAG_TYPE_ERROR, "array designator index exceeds array bounds");
           *cur = it->next;
           continue;
         }
+      } else if (ty->array_len >= 0 && i >= ty->array_len) {
+        break;
       }
       if (it->label && !braced) return;
       walk_elem(s, off + i * ty->base->size, ty->base, cur);
@@ -1023,15 +1035,19 @@ static void walk_list(InitSink *s, int off, CType *ty, CNode **cur, bool braced)
   }
   if (is_struct(ty)) {
     CMember *m = ty->members;
-    while (*cur && m) {
+    while (*cur) {
       CNode *it = *cur;
       if (it->label) {
         if (!braced) return;
+        /* a designator may name any member, also an earlier one */
         m = find_member(ty, it->label);
         if (!m) {
           *cur = it->next;
           return;
         }
+      } else if (!m) {
+        if (braced) c17_error_tok(it->tok, DIAG_TYPE_ERROR, "excess elements in %s initializer", ty->kind == TY_UNION ? "union" : "struct");
+        break;
       }
       if (it->init_index >= 0 && !braced) return;
       walk_elem(s, off + m->offset, m->ty, cur);
