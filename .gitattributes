@@ -1,0 +1,3 @@
+# Keep LF where byte-exact comparison or Linux shells need it.
+tests/golden/** text eol=lf
+*.sh text eol=lf
