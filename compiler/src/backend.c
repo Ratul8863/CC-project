@@ -228,11 +228,24 @@ int backend_llc_emit_asm(const char *ll_text, const char *out_s_path, Diagnostic
   if (GetTempPathA(sizeof(tmp_dir), tmp_dir) == 0) {
     snprintf(tmp_dir, sizeof(tmp_dir), ".");
   }
-  snprintf(ll_path, sizeof(ll_path), "%s\\cminorcc-XXXXXX", tmp_dir);
-  snprintf(tmp_s, sizeof(tmp_s), "%s\\cminorcc-out-XXXXXX", tmp_dir);
-  (void)ll_path;
-  snprintf(ll_path, sizeof(ll_path), "%s/cminorcc_out.ll", tmp_dir);
-  snprintf(tmp_s, sizeof(tmp_s), "%s/cminorcc_out.s", tmp_dir);
+  /* Unique per-invocation names: concurrent compiles must never share temp files. */
+  if (GetTempFileNameA(tmp_dir, "cml", 0, ll_path) == 0) {
+    free(llc);
+    free(existing);
+    if (bag) {
+      diag_error(bag, DIAG_BACKEND_ERROR, "failed to create temporary .ll file", NULL, 0, 0);
+    }
+    return -1;
+  }
+  if (GetTempFileNameA(tmp_dir, "cms", 0, tmp_s) == 0) {
+    DeleteFileA(ll_path);
+    free(llc);
+    free(existing);
+    if (bag) {
+      diag_error(bag, DIAG_BACKEND_ERROR, "failed to create temporary .s file", NULL, 0, 0);
+    }
+    return -1;
+  }
   snprintf(tmp_out, sizeof(tmp_out), "%s.tmp", out_s_path);
 #else
   char ll_path[] = "/tmp/cminorccXXXXXX.ll";
@@ -349,6 +362,10 @@ cleanup:
 #ifndef _WIN32
   unlink(ll_path);
   unlink(tmp_s);
+#else
+  DeleteFileA(ll_path);
+  DeleteFileA(tmp_s);
+  DeleteFileA(tmp_out);
 #endif
   free(existing);
   free(llc);
