@@ -422,8 +422,8 @@ stmt
         s->span = LOC_SPAN(@$);
         $$ = s;
       }
-    | return_stmt { $ = $1; }
-    | expr_stmt { $ = $1; }
+    | return_stmt { $$ = $1; }
+    | expr_stmt { $$ = $1; }
     | error TOK_SEMI
       {
         /* Recover after a syntax error so later independent errors are also reported. */

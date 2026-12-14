@@ -1,5 +1,5 @@
 wrote 22
-Using /work/cminorcc
+Using /tmp/w/cminorcc
 == CLI ==
   PASS cli_help
   PASS cli_version
@@ -240,6 +240,51 @@ Using /work/cminorcc
   PASS backend_bad_outdir
   PASS backend_preserve_on_llc_fail
   PASS cli_diag_category
+== Codegen (IR validation / LLVM verify / determinism) ==
+  PASS ir_validate_unit
+  PASS llvm_ir_verifier_all_positive
+  PASS e2e_cg_long_identifiers
+  PASS asm_deterministic
+== SRS regressions ==
+  PASS reg_loc_name
+  PASS reg_loc_undeclared
+  PASS reg_loc_lexer_token_start
+  PASS reg_loc_crlf
+  PASS reg_loc_func_redef_note
+  PASS reg_pp_after_spaces
+  PASS reg_pp_after_comment
+  PASS reg_pp_tab_digraph
+  PASS reg_hash_midline_still_lexical
+  PASS reg_lit_4u
+  PASS reg_lit_1_0
+  PASS reg_lit_1e5
+  PASS reg_lit_12abc
+  PASS reg_kw__Bool
+  PASS reg_kw_constexpr
+  PASS reg_kw_alignas
+  PASS reg_kw_typeof
+  PASS reg_kw_thread_local
+  PASS reg_kw_static_assert
+  PASS reg_kw__Generic
+  PASS reg_ptr_decl
+  PASS reg_call_before_decl
+  PASS reg_call_after_proto_ok
+  PASS reg_self_recursion_ok
+  PASS reg_flat_chain_40_terms
+  PASS reg_nested16_with_ops
+  PASS reg_nested17_rejected
+  PASS reg_unary_400_bounded
+  PASS reg_syntax_recovery
+  PASS reg_backend_unknown_exit2
+  PASS reg_capabilities_exclusions
+  PASS reg_clean_stdout_--dump-tokens
+  PASS reg_clean_stdout_--dump-ir
+  PASS reg_clean_stdout_--emit-backend-ir
+  PASS reg_syn004_if_bare_decl
+  PASS reg_syn004_while_bare_decl
+  PASS reg_sem005_no_asm_on_error
+  PASS reg_dumps_deterministic
+  PASS reg_student_ir_distinct
 
-Results: PASS=232 FAIL=0 BLOCKED=0 total_executed=232
-Ledger: /work/outputs/verification/test_ledger.json
+Results: PASS=275 FAIL=0 BLOCKED=0 total_executed=275
+Ledger: /tmp/w/outputs/verification/test_ledger.json
