@@ -55,6 +55,14 @@ static char *xstrdup(const char *s) {
   return copy;
 }
 
+/* "<base><sep><id>" sized exactly, so long identifiers keep their unique suffix. */
+static char *xname_with_id(const char *base, const char *sep, int id) {
+  int n = snprintf(NULL, 0, "%s%s%d", base, sep, id);
+  char *out = xmalloc((size_t)n + 1);
+  snprintf(out, (size_t)n + 1, "%s%s%d", base, sep, id);
+  return out;
+}
+
 static IRValue ir_val_clone(const IRValue *v) {
   if (v->kind == IR_VAL_CONST) {
     return ir_val_const(v->as.constant);
@@ -132,9 +140,7 @@ static char *new_label(IRBuilder *b, const char *hint) {
 }
 
 static char *new_local(IRBuilder *b, const char *hint) {
-  char buf[64];
-  snprintf(buf, sizeof(buf), "%s.%d", hint, ++b->local_id);
-  char *name = xstrdup(buf);
+  char *name = xname_with_id(hint, ".", ++b->local_id);
   grow_locals(b, name);
   free(name);
   return b->locals[b->local_count - 1];
@@ -651,9 +657,8 @@ static IRFunction *gen_function(FuncDef *fn) {
     if (!p->name) {
       continue;
     }
-    char buf[64];
-    snprintf(buf, sizeof(buf), "%s.p%d", p->name, b.local_id + 1);
-    grow_locals(&b, buf);
+    char *pname = xname_with_id(p->name, ".p", b.local_id + 1);
+    grow_locals(&b, pname);
   if (b.slot_count == b.slot_cap) {
       size_t nc = b.slot_cap ? b.slot_cap * 2 : 8;
       LocalSlotMap *gm = realloc(b.slot_map, nc * sizeof(LocalSlotMap));
@@ -664,7 +669,7 @@ static IRFunction *gen_function(FuncDef *fn) {
       b.slot_cap = nc;
     }
     b.slot_map[b.slot_count].key = (uintptr_t)p;
-    b.slot_map[b.slot_count].local_name = xstrdup(buf);
+    b.slot_map[b.slot_count].local_name = xstrdup(pname);
     b.slot_count++;
     b.local_id++;
 
@@ -674,7 +679,7 @@ static IRFunction *gen_function(FuncDef *fn) {
       abort();
     }
     func->params = pg;
-    func->params[func->param_count++] = xstrdup(buf);
+    func->params[func->param_count++] = pname; /* ownership moves to func */
   }
 
   start_block(&b, "entry");

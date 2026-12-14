@@ -100,6 +100,11 @@ int driver_parse_args(int argc, char **argv, CompilerOptions *opts) {
       opts->output_path = argv[++i];
     } else if (strncmp(arg, "--backend=", 10) == 0) {
       opts->backend = arg + 10;
+      /* llvm is implemented; qbe is a recognised SRS backend name (reported as unavailable
+       * later with BACKEND_ERROR); anything else is a command-line error (exit 2). */
+      if (strcmp(opts->backend, "llvm") != 0 && strcmp(opts->backend, "qbe") != 0) {
+        return DRIVER_EXIT_USAGE;
+      }
     } else if (arg[0] == '-') {
       return DRIVER_EXIT_USAGE;
     } else if (positional++ == 0) {
@@ -122,7 +127,7 @@ int driver_parse_args(int argc, char **argv, CompilerOptions *opts) {
 
 char *driver_capabilities_text(void) {
   char *llc_line = backend_llvm_version();
-  char buf[1024];
+  char buf[2048];
   snprintf(buf, sizeof(buf),
            "language: %s\n"
            "compiler: cminorcc %s\n"
@@ -145,7 +150,12 @@ char *driver_capabilities_text(void) {
            "max_locals_per_block: %d\n"
            "max_line_chars: %d\n"
            "max_functions: %d\n"
-           "optional_extensions: none\n",
+           "optional_extensions: none\n"
+           "excluded: char bool unsigned float double pointers arrays structs unions enums "
+           "globals typedef; hex/octal/binary/float/suffixed/string/char literals; ++ -- "
+           "compound-assignment bitwise shifts ?: casts comma; do-while switch case goto labels; "
+           "variadics function-pointers external-library-calls separate-translation-units; "
+           "preprocessing line-splicing\n",
            CMINOR_LANGUAGE_VERSION, CMINORCC_VERSION_STRING, CMINOR_TARGET_TRIPLE,
            llc_line ? llc_line : "unknown", CMINOR_MAX_PARAMS, CMINOR_MAX_SOURCE_BYTES,
            CMINOR_MAX_TOKENS, CMINOR_MAX_BLOCK_NESTING, CMINOR_MAX_EXPR_NESTING,

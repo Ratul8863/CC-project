@@ -7,8 +7,8 @@ RUN apk add --no-cache \
     build-base \
     flex \
     bison \
-    llvm19 \
-    llvm19-linker-tools \
+    llvm20 \
+    llvm20-linker-tools \
     python3 \
     make \
     binutils \
@@ -17,8 +17,8 @@ RUN apk add --no-cache \
     bash \
     coreutils
 
-# Ensure llc is on PATH (Alpine packages llvm19 tools under /usr/lib/llvm19/bin)
-ENV PATH="/usr/lib/llvm19/bin:${PATH}"
+# Ensure llc is on PATH (Alpine packages llvm20 tools under /usr/lib/llvm20/bin)
+ENV PATH="/usr/lib/llvm20/bin:${PATH}"
 
 WORKDIR /work
 CMD ["bash", "-lc", "make -C compiler USE_FLEX_BISON=1 versions && make -C compiler USE_FLEX_BISON=1 && python3 tests/run_tests.py && bash scripts/run_demo.sh"]

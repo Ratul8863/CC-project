@@ -22,7 +22,11 @@ extern "C" {
 #define CMINORCC_VERSION_STRING "0.1.0"
 
 #define CMINOR_LANGUAGE_VERSION "C Minor 1.0"
+#ifdef _WIN32
+#define CMINOR_TARGET_TRIPLE "x86_64-w64-windows-gnu"
+#else
 #define CMINOR_TARGET_TRIPLE "x86_64-pc-linux-gnu"
+#endif
 
 /* SRS limits (enforced in driver / lexer). */
 #define CMINOR_MAX_SOURCE_BYTES 32768

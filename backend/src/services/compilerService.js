@@ -13,6 +13,10 @@ import { ensureJobsRoot, jobDir, setJob, getJob } from './jobStore.js';
 import { sha256 } from '../utils/hash.js';
 import { AppError } from '../utils/errors.js';
 
+const IS_WINDOWS = process.platform === 'win32';
+const EXE_NAME = IS_WINDOWS ? 'program.exe' : 'program';
+const TARGET_TRIPLE = IS_WINDOWS ? 'x86_64-w64-windows-gnu' : 'x86_64-pc-linux-gnu';
+
 const STAGE = {
   pending: 'pending',
   running: 'running',
@@ -277,7 +281,7 @@ function baseJob(source) {
     createdAt: Date.now(),
     compilerVersion: null,
     backend: 'llvm',
-    target: 'x86_64-pc-linux-gnu',
+    target: TARGET_TRIPLE,
     status: 'running',
     durationMs: 0,
     compilerExit: null,
@@ -508,7 +512,7 @@ export async function compileSource(source, { emitExecutable = true } = {}) {
     const llPath = path.join(dir, 'output.ll');
     const sPath = path.join(dir, 'output.s');
     const oPath = path.join(dir, 'output.o');
-    const exePath = path.join(dir, 'program');
+    const exePath = path.join(dir, EXE_NAME);
 
     job.stages.llvm_ir = stageRecord(STAGE.running);
     const ll = await runCminorcc(['--emit-backend-ir', srcPath, '-o', llPath], { cwd: dir });
@@ -680,7 +684,7 @@ export async function runSource(source, { tracker } = {}) {
     const llPath = path.join(dir, 'output.ll');
     const sPath = path.join(dir, 'output.s');
     const oPath = path.join(dir, 'output.o');
-    const exePath = path.join(dir, 'program');
+    const exePath = path.join(dir, EXE_NAME);
 
     job.stages.llvm_ir = stageRecord(STAGE.running);
     const tLl = Date.now();
@@ -831,7 +835,7 @@ const ARTIFACT_FILES = {
   llvm_ir: 'output.ll',
   assembly: 'output.s',
   object: 'output.o',
-  executable: 'program',
+  executable: EXE_NAME,
   source: 'input.cm',
 };
 

@@ -135,6 +135,15 @@ void ir_free_instr(IRInstr *instr);
 void ir_dump(const IRModule *module, FILE *out);
 char *ir_format(const IRModule *module); /* malloc’d; caller frees */
 
+/*
+ * Structural check of generated IR (CM-IR-003): unique block labels, branch
+ * targets defined, terminators only at block end, temporaries defined exactly
+ * once before use, locals allocated before load/store, known operators, calls
+ * to known functions with matching arity/result, and return forms matching the
+ * function type. Returns 0 when valid; otherwise -1 with a message in err.
+ */
+int ir_validate(const IRModule *module, char *err, size_t err_cap);
+
 struct Program;
 IRModule *generate_ir(struct Program *program);
 

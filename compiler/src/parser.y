@@ -128,13 +128,16 @@ static Stmt *stmt_wrap_block(Block *block) {
   return stmt;
 }
 
-static Span span_here(void) {
-  return span_single_token(g_parse_path, g_parse_line, g_parse_col, g_parse_col + 1);
-}
+/* Span of a grammar symbol from Bison's location tracking (%locations; set by the scanner). */
+#define LOC_SPAN(loc) \
+  span_between(g_parse_path, (loc).first_line, (loc).first_column, (loc).last_line, (loc).last_column)
+
+static void *g_unused_loc_helpers = NULL; /* keeps g_parse_line/col referenced */
 
 %}
 
 %define parse.error verbose
+%locations
 %expect 0
 
 %precedence TOK_RPAREN
@@ -195,7 +198,7 @@ program
     : external_list
       {
         Program *p = xmalloc(sizeof(*p));
-        p->span = span_here();
+        p->span = LOC_SPAN(@$);
         p->externals = $1.items;
         p->external_count = $1.count;
         g_parse_program = p;
@@ -248,7 +251,7 @@ func_proto
         d->params = $4.items;
         d->param_count = $4.count;
         d->is_void_params = $4.is_void_params;
-        d->span = span_here();
+        d->span = LOC_SPAN(@$);
         $$ = d;
       }
     ;
@@ -264,7 +267,7 @@ func_def
         d->param_count = $4.count;
         d->is_void_params = $4.is_void_params;
         d->body = $6;
-        d->span = span_here();
+        d->span = LOC_SPAN(@$);
         for (size_t i = 0; i < d->param_count; i++) {
           if (!d->is_void_params && d->params[i].name == NULL) {
             diag_error(g_parse_bag, DIAG_SYNTAX_ERROR,
@@ -282,7 +285,7 @@ param_list_opt
         $$ = param_bundle_empty();
         $$.is_void_params = true;
         diag_error(g_parse_bag, DIAG_SYNTAX_ERROR, "empty parameter list must be written as (void)",
-                   g_parse_path, g_parse_line, g_parse_col);
+                   g_parse_path, yylloc.first_line, yylloc.first_column);
       }
     | TOK_VOID
       {
@@ -308,7 +311,7 @@ param_list
         param_bundle_push(&$$, $3);
         if ($$.count > CMINOR_MAX_PARAMS) {
           diag_error(g_parse_bag, DIAG_UNSUPPORTED_FEATURE, "functions may have at most 6 parameters",
-                     g_parse_path, g_parse_line, g_parse_col);
+                     g_parse_path, @3.first_line, @3.first_column);
         }
       }
     ;
@@ -316,13 +319,13 @@ param_list
 param
     : TOK_INT TOK_IDENT
       {
-        $$.span = span_here();
+        $$.span = LOC_SPAN(@$);
         $$.name = xstrdup($2);
         free($2);
       }
     | TOK_INT
       {
-        $$.span = span_here();
+        $$.span = LOC_SPAN(@$);
         $$.name = NULL;
       }
     ;
@@ -331,7 +334,7 @@ block
     : TOK_LBRACE block_items TOK_RBRACE
       {
         Block *b = xmalloc(sizeof(*b));
-        b->span = span_here();
+        b->span = LOC_SPAN(@$);
         b->items = $2.items;
         b->item_count = $2.count;
         $$ = b;
@@ -364,7 +367,7 @@ local_decl
     : TOK_INT TOK_IDENT TOK_SEMI
       {
         LocalDecl *d = xmalloc(sizeof(*d));
-        d->span = span_here();
+        d->span = LOC_SPAN(@2);
         d->name = xstrdup($2);
         free($2);
         d->init = NULL;
@@ -373,12 +376,29 @@ local_decl
     | TOK_INT TOK_IDENT TOK_ASSIGN assignment_expr TOK_SEMI
       {
         LocalDecl *d = xmalloc(sizeof(*d));
-        d->span = span_here();
+        d->span = LOC_SPAN(@2);
         d->name = xstrdup($2);
         free($2);
         d->init = $4;
         $$ = d;
       }
+    | TOK_INT TOK_STAR pointer_rest
+      {
+        diag_error(g_parse_bag, DIAG_UNSUPPORTED_FEATURE, "pointer declarations are not supported",
+                   g_parse_path, @2.first_line, @2.first_column);
+        LocalDecl *d = xmalloc(sizeof(*d));
+        d->span = LOC_SPAN(@2);
+        d->name = xstrdup("<pointer>");
+        d->init = NULL;
+        $$ = d;
+      }
+    ;
+
+/* Consumed only to report int *p cleanly; any pointer form is rejected above. */
+pointer_rest
+    : TOK_IDENT TOK_SEMI { free($1); }
+    | TOK_STAR pointer_rest
+    | TOK_IDENT TOK_ASSIGN assignment_expr TOK_SEMI { free($1); ast_free_expr($3); }
     ;
 
 stmt
@@ -391,7 +411,7 @@ stmt
         Stmt *s = xmalloc(sizeof(*s));
         memset(s, 0, sizeof(*s));
         s->kind = STMT_BREAK;
-        s->span = span_here();
+        s->span = LOC_SPAN(@$);
         $$ = s;
       }
     | TOK_CONTINUE TOK_SEMI
@@ -399,11 +419,22 @@ stmt
         Stmt *s = xmalloc(sizeof(*s));
         memset(s, 0, sizeof(*s));
         s->kind = STMT_CONTINUE;
-        s->span = span_here();
+        s->span = LOC_SPAN(@$);
         $$ = s;
       }
-    | return_stmt { $$ = $1; }
-    | expr_stmt { $$ = $1; }
+    | return_stmt { $ = $1; }
+    | expr_stmt { $ = $1; }
+    | error TOK_SEMI
+      {
+        /* Recover after a syntax error so later independent errors are also reported. */
+        yyerrok;
+        Stmt *s = xmalloc(sizeof(*s));
+        memset(s, 0, sizeof(*s));
+        s->kind = STMT_EXPR;
+        s->span = LOC_SPAN(@$);
+        s->as.expr_stmt.expr = NULL;
+        $$ = s;
+      }
     ;
 
 if_stmt
@@ -412,7 +443,7 @@ if_stmt
         Stmt *s = xmalloc(sizeof(*s));
         memset(s, 0, sizeof(*s));
         s->kind = STMT_IF;
-        s->span = span_here();
+        s->span = LOC_SPAN(@$);
         s->as.if_stmt.cond = $3;
         s->as.if_stmt.then_branch = $5;
         s->as.if_stmt.else_branch = NULL;
@@ -423,7 +454,7 @@ if_stmt
         Stmt *s = xmalloc(sizeof(*s));
         memset(s, 0, sizeof(*s));
         s->kind = STMT_IF;
-        s->span = span_here();
+        s->span = LOC_SPAN(@$);
         s->as.if_stmt.cond = $3;
         s->as.if_stmt.then_branch = $5;
         s->as.if_stmt.else_branch = $7;
@@ -437,7 +468,7 @@ while_stmt
         Stmt *s = xmalloc(sizeof(*s));
         memset(s, 0, sizeof(*s));
         s->kind = STMT_WHILE;
-        s->span = span_here();
+        s->span = LOC_SPAN(@$);
         s->as.while_stmt.cond = $3;
         s->as.while_stmt.body = $5;
         $$ = s;
@@ -466,7 +497,7 @@ for_stmt
         Stmt *s = xmalloc(sizeof(*s));
         memset(s, 0, sizeof(*s));
         s->kind = STMT_FOR;
-        s->span = span_here();
+        s->span = LOC_SPAN(@$);
         s->as.for_stmt.init_decl = $3.local;
         s->as.for_stmt.init_expr = $3.expr;
         s->as.for_stmt.cond = $4;
@@ -482,7 +513,7 @@ return_stmt
         Stmt *s = xmalloc(sizeof(*s));
         memset(s, 0, sizeof(*s));
         s->kind = STMT_RETURN;
-        s->span = span_here();
+        s->span = LOC_SPAN(@$);
         s->as.return_stmt.expr = NULL;
         $$ = s;
       }
@@ -491,7 +522,7 @@ return_stmt
         Stmt *s = xmalloc(sizeof(*s));
         memset(s, 0, sizeof(*s));
         s->kind = STMT_RETURN;
-        s->span = span_here();
+        s->span = LOC_SPAN(@$);
         s->as.return_stmt.expr = $2;
         $$ = s;
       }
@@ -503,7 +534,7 @@ expr_stmt
         Stmt *s = xmalloc(sizeof(*s));
         memset(s, 0, sizeof(*s));
         s->kind = STMT_EXPR;
-        s->span = span_here();
+        s->span = LOC_SPAN(@$);
         s->as.expr_stmt.expr = NULL;
         $$ = s;
       }
@@ -512,7 +543,7 @@ expr_stmt
         Stmt *s = xmalloc(sizeof(*s));
         memset(s, 0, sizeof(*s));
         s->kind = STMT_EXPR;
-        s->span = span_here();
+        s->span = LOC_SPAN(@$);
         s->as.expr_stmt.expr = $1;
         $$ = s;
       }
@@ -525,7 +556,7 @@ assignment_expr
         Expr *e = xmalloc(sizeof(*e));
         memset(e, 0, sizeof(*e));
         e->kind = EXPR_ASSIGN;
-        e->span = span_here();
+        e->span = LOC_SPAN(@$);
         e->inferred_type = CM_TYPE_INT;
         e->as.assign.target = $1;
         e->as.assign.value = $3;
@@ -540,7 +571,7 @@ logical_or_expr
         Expr *e = xmalloc(sizeof(*e));
         memset(e, 0, sizeof(*e));
         e->kind = EXPR_BINARY;
-        e->span = span_here();
+        e->span = LOC_SPAN(@$);
         e->as.binary.op = BIN_OR;
         e->as.binary.left = $1;
         e->as.binary.right = $3;
@@ -555,7 +586,7 @@ logical_and_expr
         Expr *e = xmalloc(sizeof(*e));
         memset(e, 0, sizeof(*e));
         e->kind = EXPR_BINARY;
-        e->span = span_here();
+        e->span = LOC_SPAN(@$);
         e->as.binary.op = BIN_AND;
         e->as.binary.left = $1;
         e->as.binary.right = $3;
@@ -570,7 +601,7 @@ equality_expr
         Expr *e = xmalloc(sizeof(*e));
         memset(e, 0, sizeof(*e));
         e->kind = EXPR_BINARY;
-        e->span = span_here();
+        e->span = LOC_SPAN(@$);
         e->as.binary.op = BIN_EQ;
         e->as.binary.left = $1;
         e->as.binary.right = $3;
@@ -581,7 +612,7 @@ equality_expr
         Expr *e = xmalloc(sizeof(*e));
         memset(e, 0, sizeof(*e));
         e->kind = EXPR_BINARY;
-        e->span = span_here();
+        e->span = LOC_SPAN(@$);
         e->as.binary.op = BIN_NE;
         e->as.binary.left = $1;
         e->as.binary.right = $3;
@@ -596,7 +627,7 @@ relational_expr
         Expr *e = xmalloc(sizeof(*e));
         memset(e, 0, sizeof(*e));
         e->kind = EXPR_BINARY;
-        e->span = span_here();
+        e->span = LOC_SPAN(@$);
         e->as.binary.op = BIN_LT;
         e->as.binary.left = $1;
         e->as.binary.right = $3;
@@ -607,7 +638,7 @@ relational_expr
         Expr *e = xmalloc(sizeof(*e));
         memset(e, 0, sizeof(*e));
         e->kind = EXPR_BINARY;
-        e->span = span_here();
+        e->span = LOC_SPAN(@$);
         e->as.binary.op = BIN_LE;
         e->as.binary.left = $1;
         e->as.binary.right = $3;
@@ -618,7 +649,7 @@ relational_expr
         Expr *e = xmalloc(sizeof(*e));
         memset(e, 0, sizeof(*e));
         e->kind = EXPR_BINARY;
-        e->span = span_here();
+        e->span = LOC_SPAN(@$);
         e->as.binary.op = BIN_GT;
         e->as.binary.left = $1;
         e->as.binary.right = $3;
@@ -629,7 +660,7 @@ relational_expr
         Expr *e = xmalloc(sizeof(*e));
         memset(e, 0, sizeof(*e));
         e->kind = EXPR_BINARY;
-        e->span = span_here();
+        e->span = LOC_SPAN(@$);
         e->as.binary.op = BIN_GE;
         e->as.binary.left = $1;
         e->as.binary.right = $3;
@@ -644,7 +675,7 @@ additive_expr
         Expr *e = xmalloc(sizeof(*e));
         memset(e, 0, sizeof(*e));
         e->kind = EXPR_BINARY;
-        e->span = span_here();
+        e->span = LOC_SPAN(@$);
         e->as.binary.op = BIN_ADD;
         e->as.binary.left = $1;
         e->as.binary.right = $3;
@@ -655,7 +686,7 @@ additive_expr
         Expr *e = xmalloc(sizeof(*e));
         memset(e, 0, sizeof(*e));
         e->kind = EXPR_BINARY;
-        e->span = span_here();
+        e->span = LOC_SPAN(@$);
         e->as.binary.op = BIN_SUB;
         e->as.binary.left = $1;
         e->as.binary.right = $3;
@@ -670,7 +701,7 @@ multiplicative_expr
         Expr *e = xmalloc(sizeof(*e));
         memset(e, 0, sizeof(*e));
         e->kind = EXPR_BINARY;
-        e->span = span_here();
+        e->span = LOC_SPAN(@$);
         e->as.binary.op = BIN_MUL;
         e->as.binary.left = $1;
         e->as.binary.right = $3;
@@ -681,7 +712,7 @@ multiplicative_expr
         Expr *e = xmalloc(sizeof(*e));
         memset(e, 0, sizeof(*e));
         e->kind = EXPR_BINARY;
-        e->span = span_here();
+        e->span = LOC_SPAN(@$);
         e->as.binary.op = BIN_DIV;
         e->as.binary.left = $1;
         e->as.binary.right = $3;
@@ -692,7 +723,7 @@ multiplicative_expr
         Expr *e = xmalloc(sizeof(*e));
         memset(e, 0, sizeof(*e));
         e->kind = EXPR_BINARY;
-        e->span = span_here();
+        e->span = LOC_SPAN(@$);
         e->as.binary.op = BIN_MOD;
         e->as.binary.left = $1;
         e->as.binary.right = $3;
@@ -707,7 +738,7 @@ unary_expr
         Expr *e = xmalloc(sizeof(*e));
         memset(e, 0, sizeof(*e));
         e->kind = EXPR_UNARY;
-        e->span = span_here();
+        e->span = LOC_SPAN(@$);
         e->as.unary.op = UNARY_PLUS;
         e->as.unary.operand = $2;
         $$ = e;
@@ -717,7 +748,7 @@ unary_expr
         Expr *e = xmalloc(sizeof(*e));
         memset(e, 0, sizeof(*e));
         e->kind = EXPR_UNARY;
-        e->span = span_here();
+        e->span = LOC_SPAN(@$);
         e->as.unary.op = UNARY_MINUS;
         e->as.unary.operand = $2;
         $$ = e;
@@ -727,7 +758,7 @@ unary_expr
         Expr *e = xmalloc(sizeof(*e));
         memset(e, 0, sizeof(*e));
         e->kind = EXPR_UNARY;
-        e->span = span_here();
+        e->span = LOC_SPAN(@$);
         e->as.unary.op = UNARY_NOT;
         e->as.unary.operand = $2;
         $$ = e;
@@ -740,7 +771,7 @@ primary_expr
         Expr *e = xmalloc(sizeof(*e));
         memset(e, 0, sizeof(*e));
         e->kind = EXPR_INT_LIT;
-        e->span = span_here();
+        e->span = LOC_SPAN(@$);
         e->as.int_lit.value = $1;
         $$ = e;
       }
@@ -749,9 +780,9 @@ primary_expr
         Expr *e = xmalloc(sizeof(*e));
         memset(e, 0, sizeof(*e));
         e->kind = EXPR_CALL;
-        e->span = span_here();
+        e->span = LOC_SPAN(@$);
         e->as.call.name = xstrdup($1);
-        e->as.call.name_span = span_here();
+        e->as.call.name_span = LOC_SPAN(@1);
         e->as.call.args = $3.items;
         e->as.call.arg_count = $3.count;
         free($1);
@@ -762,7 +793,7 @@ primary_expr
         Expr *e = xmalloc(sizeof(*e));
         memset(e, 0, sizeof(*e));
         e->kind = EXPR_VAR;
-        e->span = span_here();
+        e->span = LOC_SPAN(@$);
         e->as.var.name = xstrdup($1);
         free($1);
         $$ = e;
@@ -772,7 +803,7 @@ primary_expr
         Expr *e = xmalloc(sizeof(*e));
         memset(e, 0, sizeof(*e));
         e->kind = EXPR_GROUP;
-        e->span = span_here();
+        e->span = LOC_SPAN(@$);
         e->as.group.inner = $2;
         $$ = e;
       }
@@ -795,7 +826,7 @@ arg_list
         expr_bundle_push(&$$, $3);
         if ($$.count > CMINOR_MAX_PARAMS) {
           diag_error(g_parse_bag, DIAG_CALL_ERROR, "at most 6 arguments allowed", g_parse_path,
-                     g_parse_line, g_parse_col);
+                     @3.first_line, @3.first_column);
         }
       }
     ;
@@ -803,7 +834,11 @@ arg_list
 %%
 
 void yyerror(const char *msg) {
-  diag_error(g_parse_bag, DIAG_SYNTAX_ERROR, msg, g_parse_path, g_parse_line, g_parse_col);
+  (void)g_parse_line;
+  (void)g_parse_col;
+  (void)g_unused_loc_helpers;
+  diag_error(g_parse_bag, DIAG_SYNTAX_ERROR, msg, g_parse_path, yylloc.first_line,
+             yylloc.first_column);
 }
 
 void parser_bind_diagnostics(DiagnosticBag *bag) {

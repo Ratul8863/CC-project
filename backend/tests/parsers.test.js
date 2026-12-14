@@ -52,4 +52,15 @@ end:
     assert.equal(d[0].category, 'SYNTAX_ERROR');
     assert.equal(d[0].line, 1);
   });
+
+  it('parses diagnostics with a Windows drive-letter path', () => {
+    const d = parseDiagnostics(
+      "C:\\lab\\CC-project\\backend\\.jobs\\abc\\input.cm:3:25: error [NAME_ERROR]: undeclared identifier 'y'\r\n",
+    );
+    assert.equal(d.length, 1);
+    assert.equal(d[0].category, 'NAME_ERROR');
+    assert.equal(d[0].path, 'C:\\lab\\CC-project\\backend\\.jobs\\abc\\input.cm');
+    assert.equal(d[0].line, 3);
+    assert.equal(d[0].column, 25);
+  });
 });

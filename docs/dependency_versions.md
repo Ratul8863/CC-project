@@ -11,7 +11,7 @@ Built from local Alpine base (Docker Hub Ubuntu pull often blocked by DNS).
 | gcc | 15.2.0 |
 | flex | 2.6.4 |
 | bison | 3.8.2 |
-| llvm/llc | 19.1.7 (`/usr/lib/llvm19/bin/llc`, also `llc19`) |
+| llvm/llc | 20.1.8 (`/usr/lib/llvm20/bin/llc`; Alpine no longer ships `llvm19`) |
 | binutils | 2.45.1 |
 | python3 | 3.12.16 |
 | make | 4.4.1 |
@@ -39,7 +39,7 @@ Container: `public.ecr.aws/docker/library/ubuntu:24.04`
 
 ## EXT-004 note
 
-SRS reference LLVM **23.1.3** was unavailable in-image. **LLVM 19.1.7** (Alpine) and **18.1.3** (Ubuntu) from the same approved backend family successfully lower Student IR → `.ll` → `.s` → ELF. Alpine native suite: 36/36 PASS.
+SRS reference LLVM **23.1.3** was unavailable in-image. **LLVM 20.1.8** (Alpine; 19.1.7 before the base image moved on) and **18.1.3** (Ubuntu) from the same approved backend family successfully lower Student IR → `.ll` → `.s` → ELF. Alpine native suite: 36/36 PASS.
 
 ## Reproduce
 
@@ -48,7 +48,7 @@ SRS reference LLVM **23.1.3** was unavailable in-image. **LLVM 19.1.7** (Alpine)
 docker build -t cminor-verify:alpine project/
 docker run --rm --entrypoint sh \
   -v /path/to/project:/work -w /work \
-  -e PATH="/usr/lib/llvm19/bin:/usr/bin:/bin" \
+  -e PATH="/usr/lib/llvm20/bin:/usr/bin:/bin" \
   cminor-verify:alpine -lc "make -C compiler USE_FLEX_BISON=1 && python3 tests/run_tests.py && bash scripts/run_demo.sh"
 
 # ASan/UBSan (Ubuntu glibc)

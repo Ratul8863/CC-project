@@ -198,6 +198,7 @@ int backend_llc_emit_asm(const char *ll_text, const char *out_s_path, Diagnostic
   if (!llc) {
     llc = backend_find_tool("llc19"); /* Alpine packages llc as llc19 */
   }
+#ifndef _WIN32
   if (!llc) {
     /* Common LLVM install prefixes */
     if (access("/usr/lib/llvm19/bin/llc", X_OK) == 0) {
@@ -206,6 +207,7 @@ int backend_llc_emit_asm(const char *ll_text, const char *out_s_path, Diagnostic
       llc = xstrdup("/usr/lib/llvm-19/bin/llc");
     }
   }
+#endif
   if (!llc) {
     if (bag) {
       diag_error(bag, DIAG_BACKEND_ERROR,

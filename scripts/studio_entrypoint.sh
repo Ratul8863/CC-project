@@ -2,7 +2,7 @@
 set -euo pipefail
 cd /app
 
-export PATH="/usr/lib/llvm19/bin:${PATH}"
+export PATH="/usr/lib/llvm20/bin:${PATH}"
 export CMINORCC_PATH="${CMINORCC_PATH:-/app/cminorcc}"
 
 MODE="${STUDIO_MODE:-all}"

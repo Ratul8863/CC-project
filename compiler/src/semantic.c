@@ -13,7 +13,15 @@
 typedef struct FunctionEntry {
   char *name;
   Symbol *sym;
+  size_t first_external; /* index of the earliest prototype/definition in the file */
 } FunctionEntry;
+
+/*
+ * Hard cap on raw AST expression depth (operators of any kind). The SRS nesting
+ * minimum (16) counts parenthesised sub-expressions and nested calls; this cap only
+ * bounds recursion for pathological input such as thousands of unary minus signs.
+ */
+#define CMINOR_MAX_EXPR_AST_DEPTH 256
 
 typedef struct SemanticPass {
   DiagnosticBag *bag;
@@ -23,7 +31,9 @@ typedef struct SemanticPass {
   FuncDef *current_function;
   int loop_depth;
   int block_depth;
-  int expr_depth;
+  int expr_depth;     /* SRS nesting: ( ... ) groups and nested calls */
+  int expr_ast_depth; /* robustness bound on total operator depth */
+  size_t current_external; /* external being collected or analyzed */
   int locals_in_block;
 } SemanticPass;
 
@@ -68,6 +78,7 @@ static void register_function(SemanticPass *pass, Symbol *sym) {
   }
   pass->functions[pass->function_count].name = sym->name;
   pass->functions[pass->function_count].sym = sym;
+  pass->functions[pass->function_count].first_external = pass->current_external;
   pass->function_count++;
 }
 
@@ -109,8 +120,9 @@ static void declare_function(SemanticPass *pass, Span span, CmType return_type, 
                          existing->col, "previous declaration");
     }
     if (existing->defined && defined) {
-      diag_error(pass->bag, DIAG_NAME_ERROR, "redefinition of function", span.path, span.start_line,
-                 span.start_col);
+      diag_error_related(pass->bag, DIAG_NAME_ERROR, "redefinition of function", span.path,
+                         span.start_line, span.start_col, span.path, existing->line, existing->col,
+                         "previous definition");
     }
     if (defined) {
       existing->defined = true;
@@ -152,14 +164,30 @@ static void analyze_expr(SemanticPass *pass, Expr *expr) {
     return;
   }
 
-  int nest = expr->kind == EXPR_GROUP || expr->kind == EXPR_UNARY || expr->kind == EXPR_BINARY ||
-             expr->kind == EXPR_ASSIGN || expr->kind == EXPR_CALL;
+  /*
+   * Nesting level (CM-NFR-002): a parenthesised sub-expression or a call argument list
+   * opens a level. Flat operator chains such as a + b + c + ... do not nest.
+   */
+  int nest = expr->kind == EXPR_GROUP || expr->kind == EXPR_CALL;
   if (nest) {
     pass->expr_depth++;
     if (pass->expr_depth > CMINOR_MAX_EXPR_NESTING) {
       diag_error(pass->bag, DIAG_LIMIT_ERROR, "expression nesting exceeds 16", expr->span.path,
                  expr->span.start_line, expr->span.start_col);
     }
+  }
+  pass->expr_ast_depth++;
+  if (pass->expr_ast_depth == CMINOR_MAX_EXPR_AST_DEPTH + 1) {
+    diag_error(pass->bag, DIAG_LIMIT_ERROR, "expression is too deeply nested", expr->span.path,
+               expr->span.start_line, expr->span.start_col);
+  }
+  if (pass->expr_ast_depth > CMINOR_MAX_EXPR_AST_DEPTH) {
+    pass->expr_ast_depth--;
+    if (nest) {
+      pass->expr_depth--;
+    }
+    expr->inferred_type = CM_TYPE_INT;
+    return;
   }
 
   expr->is_lvalue = false;
@@ -238,6 +266,17 @@ static void analyze_expr(SemanticPass *pass, Expr *expr) {
                  expr->as.call.name_span.start_line, expr->as.call.name_span.start_col);
       expr->inferred_type = CM_TYPE_INT;
     } else {
+      for (size_t f = 0; f < pass->function_count; f++) {
+        if (pass->functions[f].sym == sym && pass->functions[f].first_external > pass->current_external) {
+          char buf[192];
+          snprintf(buf, sizeof(buf),
+                   "function '%s' is called before its declaration (add a prototype above)", sym->name);
+          diag_error_related(pass->bag, DIAG_NAME_ERROR, buf, expr->as.call.name_span.path,
+                             expr->as.call.name_span.start_line, expr->as.call.name_span.start_col,
+                             expr->as.call.name_span.path, sym->line, sym->col, "declared here");
+          break;
+        }
+      }
       if ((int)expr->as.call.arg_count != sym->param_count) {
         char buf[160];
         snprintf(buf, sizeof(buf), "function '%s' expects %d argument(s), got %u", sym->name,
@@ -256,6 +295,7 @@ static void analyze_expr(SemanticPass *pass, Expr *expr) {
     break;
   }
 
+  pass->expr_ast_depth--;
   if (nest) {
     pass->expr_depth--;
   }
@@ -487,6 +527,7 @@ static void analyze_function(SemanticPass *pass, FuncDef *fn) {
 static void pass_collect_externals(SemanticPass *pass, Program *program) {
   for (size_t i = 0; i < program->external_count; i++) {
     External *ext = &program->externals[i];
+    pass->current_external = i;
     if (ext->kind == EXT_FUNC_DECL) {
       FuncDecl *d = ext->as.func_decl;
       declare_function(pass, d->span, d->return_type, d->name, d->params, d->param_count,
@@ -585,6 +626,7 @@ int semantic_analyze(Program *program, DiagnosticBag *bag, SemanticContext **ctx
     for (size_t i = 0; i < program->external_count; i++) {
       External *ext = &program->externals[i];
       if (ext->kind == EXT_FUNC_DEF) {
+        pass.current_external = i;
         analyze_function(&pass, ext->as.func_def);
       }
     }

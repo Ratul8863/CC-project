@@ -277,6 +277,64 @@ def test_backend_preserve() -> None:
     record(r3.returncode == 2 and "COMMAND_ERROR" in r3.stderr, "cli_diag_category", category="cli")
 
 
+def test_codegen() -> None:
+    """IR validation, LLVM IR verification, long identifiers, deterministic .s (CM-IR-003, CM-CG-001, CM-NFR-004)."""
+    if sys.platform == "win32":
+        return
+    import shutil
+
+    # ir_validate() rejects malformed student IR (unit cases built by hand).
+    exe = ROOT / "outputs" / "e2e" / "ir_validate_test"
+    exe.parent.mkdir(parents=True, exist_ok=True)
+    b = subprocess.run(
+        ["gcc", "-std=c11", "-Wall", "-I", str(ROOT / "compiler" / "include"),
+         str(ROOT / "tests" / "unit" / "ir_validate_test.c"), str(ROOT / "compiler" / "src" / "ir.c"),
+         "-o", str(exe)],
+        capture_output=True, text=True,
+    )
+    if b.returncode != 0:
+        record(False, "ir_validate_unit", b.stderr[:200], category="codegen")
+    else:
+        u = subprocess.run([str(exe)], capture_output=True, text=True, timeout=10)
+        record(u.returncode == 0, "ir_validate_unit", u.stdout.strip().splitlines()[-1] if u.stdout else u.stderr[:200],
+               category="codegen")
+
+    # Emitted LLVM IR passes LLVM's own verifier for every positive program.
+    opt = shutil.which("opt")
+    if opt:
+        bad = []
+        for tid, rel, _rc, _native in POSITIVE:
+            r = run_cc(["--emit-backend-ir", str(ROOT / rel)])
+            v = subprocess.run([opt, "-passes=verify", "-disable-output"], input=r.stdout,
+                               capture_output=True, text=True)
+            if r.returncode != 0 or v.returncode != 0:
+                bad.append(f"{tid}: {(r.stderr or v.stderr)[:80]}")
+        record(not bad, "llvm_ir_verifier_all_positive", "; ".join(bad[:3]), category="codegen",
+               observed=f"{len(POSITIVE) - len(bad)}/{len(POSITIVE)} verified")
+    else:
+        print("  (opt not found; skipping llvm_ir_verifier_all_positive)")
+
+    # Identifiers longer than any fixed buffer keep distinct identities through IR and LLVM IR.
+    a, w = "v" * 60, "w" * 130
+    src = (
+        f"int {w}f(int {w}a, int {w}b) {{ return {w}a - {w}b; }}\n"
+        f"int main(void) {{ int {a}1 = 5; int {a}2 = 7;\n"
+        f"  if ({a}1 + {a}2 != 12) return 1;\n"
+        f"  if ({w}f({a}2, {a}1) != 2) return 2;\n"
+        f"  return 0; }}\n"
+    )
+    p = write_tmp("cg_long_identifiers.cm", src)
+    native_compile_run(str(p.relative_to(ROOT)), 0, "e2e_cg_long_identifiers")
+
+    # Same input, same toolchain -> byte-identical assembly (no temp names leak into .s).
+    s1 = ROOT / "outputs" / "e2e" / "det_a.s"
+    s2 = ROOT / "outputs" / "e2e" / "det_b.s"
+    run_cc(["examples/complete_demo.cm", "-o", str(s1)], timeout=30)
+    run_cc(["examples/complete_demo.cm", "-o", str(s2)], timeout=30)
+    same = s1.exists() and s2.exists() and s1.read_bytes() == s2.read_bytes()
+    record(same, "asm_deterministic", category="codegen")
+
+
 def main() -> int:
     # Ensure positive examples exist
     gen = ROOT / "tests" / "write_pos_examples.py"
@@ -300,6 +358,8 @@ def main() -> int:
     test_native()
     print("== Backend ==")
     test_backend_preserve()
+    print("== Codegen (IR validation / LLVM verify / determinism) ==")
+    test_codegen()
 
     out_dir = ROOT / "outputs" / "verification"
     out_dir.mkdir(parents=True, exist_ok=True)

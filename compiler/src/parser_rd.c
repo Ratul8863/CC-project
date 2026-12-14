@@ -307,12 +307,6 @@ static ParamList parse_param_list(ParserState *ps, bool is_definition, bool *out
     p.name = pname;
     param_push(&pl, p);
 
-    if (pl.count >= CMINOR_MAX_PARAMS) {
-      const Token *t = at(ps);
-      diag_error(ps->bag, DIAG_UNSUPPORTED_FEATURE, "more than 6 parameters are not supported", ps->path,
-                 t->line, t->col);
-      break;
-    }
     if (!match(ps, TOK_COMMA)) {
       break;
     }
@@ -655,13 +649,13 @@ static Expr *parse_primary(ParserState *ps) {
             return NULL;
           }
           expr_push(&args, arg);
+          if (!match(ps, TOK_COMMA)) {
+            break;
+          }
           if (args.count >= CMINOR_MAX_PARAMS) {
             const Token *at_tok = at(ps);
             diag_error(ps->bag, DIAG_CALL_ERROR, "at most 6 arguments allowed", ps->path, at_tok->line,
                        at_tok->col);
-            break;
-          }
-          if (!match(ps, TOK_COMMA)) {
             break;
           }
         }

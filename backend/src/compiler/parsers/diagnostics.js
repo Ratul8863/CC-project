@@ -4,7 +4,8 @@
  */
 
 const DIAG_RE =
-  /^(?:([^:\n]+):(\d+):(\d+):\s+)?(error|warning|note|info)\s+\[([A-Z0-9_]+)\]:\s*(.*)$/;
+  // Path may carry a Windows drive prefix (C:\\...\\input.cm) when cminorcc runs natively on Windows.
+  /^(?:((?:[A-Za-z]:)?[^:\n]+):(\d+):(\d+):\s+)?(error|warning|note|info)\s+\[([A-Z0-9_]+)\]:\s*(.*)$/;
 
 export function parseDiagnostics(stderrText) {
   const items = [];

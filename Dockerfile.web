@@ -7,8 +7,8 @@ RUN apk add --no-cache \
     build-base \
     flex \
     bison \
-    llvm19 \
-    llvm19-linker-tools \
+    llvm20 \
+    llvm20-linker-tools \
     python3 \
     make \
     binutils \
@@ -19,7 +19,7 @@ RUN apk add --no-cache \
     npm \
     curl
 
-ENV PATH="/usr/lib/llvm19/bin:${PATH}"
+ENV PATH="/usr/lib/llvm20/bin:${PATH}"
 WORKDIR /app
 
 # Compiler sources

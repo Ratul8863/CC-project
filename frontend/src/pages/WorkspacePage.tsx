@@ -159,7 +159,7 @@ export function WorkspacePage() {
   ] as const;
 
   const editorPanel = (
-    <section className="ide-panel h-full">
+    <section key="editor" className="ide-panel h-full">
       <div className="ide-panel-head">
         <div className="flex items-center gap-2 min-w-0">
           <span className="w-2 h-2 rounded-full bg-accent shrink-0" />
@@ -180,7 +180,7 @@ export function WorkspacePage() {
   );
 
   const outputPanel = (
-    <section className="ide-panel h-full">
+    <section key="output" className="ide-panel h-full">
       <div className="ide-panel-head !py-1.5">
         <div className="flex gap-1 overflow-x-auto w-full pr-1">
           {tabs.map(([id, label]) => (

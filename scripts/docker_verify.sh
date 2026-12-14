@@ -18,7 +18,7 @@ docker run --rm --entrypoint sh "$IMAGE" -lc '
   bison --version | head -n1
   make --version | head -n1
   python3 --version
-  /usr/lib/llvm19/bin/llc --version | head -n5
+  /usr/lib/llvm20/bin/llc --version | head -n5
   as --version | head -n1
   ld --version | head -n1
 '
@@ -26,7 +26,7 @@ docker run --rm --entrypoint sh "$IMAGE" -lc '
 echo "== Build Flex/Bison + tests + demo =="
 docker run --rm --entrypoint sh \
   -v "$ROOT:/work" -w /work \
-  -e PATH="/usr/lib/llvm19/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+  -e PATH="/usr/lib/llvm20/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
   "$IMAGE" -lc '
     set -eu
     make -C compiler USE_FLEX_BISON=1 clean

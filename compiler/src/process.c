@@ -225,15 +225,179 @@ void process_output_free(ProcessOutput *out) {
 
 #include <stdlib.h>
 #include <string.h>
+#include <windows.h>
+
+typedef struct PipeReader {
+  HANDLE handle;
+  char *data;
+  size_t len;
+  int failed;
+} PipeReader;
+
+static DWORD WINAPI pipe_reader_thread(LPVOID arg) {
+  PipeReader *r = (PipeReader *)arg;
+  size_t cap = 4096;
+  r->data = malloc(cap);
+  r->len = 0;
+  if (!r->data) {
+    r->failed = 1;
+    return 1;
+  }
+  for (;;) {
+    if (r->len + 1 >= cap) {
+      char *grown = realloc(r->data, cap * 2);
+      if (!grown) {
+        r->failed = 1;
+        break;
+      }
+      r->data = grown;
+      cap *= 2;
+    }
+    DWORD n = 0;
+    if (!ReadFile(r->handle, r->data + r->len, (DWORD)(cap - r->len - 1), &n, NULL) || n == 0) {
+      break; /* EOF or broken pipe once the child exits */
+    }
+    r->len += n;
+  }
+  r->data[r->len] = '\0';
+  return 0;
+}
+
+/* Append one argument to a command line using MSVCRT quoting rules. */
+static int append_quoted_arg(char **buf, size_t *len, size_t *cap, const char *arg) {
+  size_t need = *len + strlen(arg) * 2 + 4;
+  if (need > *cap) {
+    size_t ncap = need * 2;
+    char *grown = realloc(*buf, ncap);
+    if (!grown) {
+      return -1;
+    }
+    *buf = grown;
+    *cap = ncap;
+  }
+  char *b = *buf;
+  if (*len > 0) {
+    b[(*len)++] = ' ';
+  }
+  int needs_quotes = arg[0] == '\0' || strpbrk(arg, " \t\n\v\"") != NULL;
+  if (!needs_quotes) {
+    memcpy(b + *len, arg, strlen(arg));
+    *len += strlen(arg);
+    b[*len] = '\0';
+    return 0;
+  }
+  b[(*len)++] = '"';
+  for (const char *p = arg;; p++) {
+    size_t backslashes = 0;
+    while (*p == '\\') {
+      backslashes++;
+      p++;
+    }
+    if (*p == '\0') {
+      for (size_t i = 0; i < backslashes * 2; i++) b[(*len)++] = '\\';
+      break;
+    }
+    if (*p == '"') {
+      for (size_t i = 0; i < backslashes * 2 + 1; i++) b[(*len)++] = '\\';
+    } else {
+      for (size_t i = 0; i < backslashes; i++) b[(*len)++] = '\\';
+    }
+    b[(*len)++] = *p;
+  }
+  b[(*len)++] = '"';
+  b[*len] = '\0';
+  return 0;
+}
 
 int process_run(char *const argv[], bool capture, ProcessOutput *out) {
-  (void)argv;
-  (void)capture;
-  if (out) {
-    memset(out, 0, sizeof(*out));
-    out->exit_code = -1;
+  if (!argv || !argv[0] || !out) {
+    return -1;
   }
-  return -1;
+  memset(out, 0, sizeof(*out));
+  out->exit_code = -1;
+
+  size_t cap = 256, len = 0;
+  char *cmdline = malloc(cap);
+  if (!cmdline) {
+    return -1;
+  }
+  cmdline[0] = '\0';
+  for (size_t i = 0; argv[i]; i++) {
+    if (append_quoted_arg(&cmdline, &len, &cap, argv[i]) != 0) {
+      free(cmdline);
+      return -1;
+    }
+  }
+
+  SECURITY_ATTRIBUTES sa = {sizeof(sa), NULL, TRUE};
+  HANDLE out_r = NULL, out_w = NULL, err_r = NULL, err_w = NULL;
+  STARTUPINFOA si;
+  PROCESS_INFORMATION pi;
+  memset(&si, 0, sizeof(si));
+  memset(&pi, 0, sizeof(pi));
+  si.cb = sizeof(si);
+
+  if (capture) {
+    if (!CreatePipe(&out_r, &out_w, &sa, 0) || !CreatePipe(&err_r, &err_w, &sa, 0)) {
+      free(cmdline);
+      return -1;
+    }
+    SetHandleInformation(out_r, HANDLE_FLAG_INHERIT, 0);
+    SetHandleInformation(err_r, HANDLE_FLAG_INHERIT, 0);
+    si.dwFlags = STARTF_USESTDHANDLES;
+    si.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+    si.hStdOutput = out_w;
+    si.hStdError = err_w;
+  }
+
+  /* lpApplicationName NULL => argv[0] is searched on PATH (".exe" implied). */
+  BOOL ok = CreateProcessA(NULL, cmdline, NULL, NULL, capture ? TRUE : FALSE, 0, NULL, NULL, &si, &pi);
+  free(cmdline);
+  if (capture) {
+    CloseHandle(out_w);
+    CloseHandle(err_w);
+  }
+  if (!ok) {
+    if (capture) {
+      CloseHandle(out_r);
+      CloseHandle(err_r);
+    }
+    return -1;
+  }
+
+  int rc = 0;
+  if (capture) {
+    PipeReader ro = {out_r, NULL, 0, 0};
+    PipeReader re = {err_r, NULL, 0, 0};
+    HANDLE t = CreateThread(NULL, 0, pipe_reader_thread, &re, 0, NULL);
+    pipe_reader_thread(&ro);
+    if (t) {
+      WaitForSingleObject(t, INFINITE);
+      CloseHandle(t);
+    } else {
+      pipe_reader_thread(&re);
+    }
+    CloseHandle(out_r);
+    CloseHandle(err_r);
+    out->stdout_data = ro.data;
+    out->stdout_len = ro.len;
+    out->stderr_data = re.data;
+    out->stderr_len = re.len;
+    if (ro.failed || re.failed) {
+      rc = -1;
+    }
+  }
+
+  WaitForSingleObject(pi.hProcess, INFINITE);
+  DWORD code = 0;
+  if (GetExitCodeProcess(pi.hProcess, &code)) {
+    out->exit_code = (int)code;
+  } else {
+    rc = -1;
+  }
+  CloseHandle(pi.hProcess);
+  CloseHandle(pi.hThread);
+  return rc;
 }
 
 void process_output_free(ProcessOutput *out) {

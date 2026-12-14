@@ -14,6 +14,7 @@
 
 static DiagnosticBag *cm_lex_bag = NULL;
 static const char *cm_lex_path = "";
+static int cm_line = 1; /* own counter: yylineno advances before YY_USER_ACTION runs */
 static int cm_col = 1;
 static int cm_tok_col = 1;
 static int cm_tok_line = 1;
@@ -40,7 +41,10 @@ static int cm_is_reserved_c23(const char *id) {
       "auto", "bool", "char", "const", "default", "do", "double", "enum", "extern", "float",
       "goto", "inline", "long", "register", "restrict", "short", "signed", "sizeof", "static",
       "struct", "switch", "typedef", "union", "unsigned", "volatile", "case", "true", "false",
-      "nullptr", NULL};
+      "nullptr", "alignas", "alignof", "constexpr", "static_assert", "thread_local", "typeof",
+      "typeof_unqual", "_Alignas", "_Alignof", "_Atomic", "_BitInt", "_Bool", "_Complex",
+      "_Decimal128", "_Decimal32", "_Decimal64", "_Generic", "_Imaginary", "_Noreturn",
+      "_Static_assert", "_Thread_local", NULL};
   for (int i = 0; R[i]; i++) {
     if (strcmp(id, R[i]) == 0) {
       return 1;
@@ -52,6 +56,7 @@ static int cm_is_reserved_c23(const char *id) {
 void cm_lexer_bind(DiagnosticBag *bag, const char *path) {
   cm_lex_bag = bag;
   cm_lex_path = path ? path : "";
+  cm_line = 1;
   cm_col = 1;
   cm_tok_col = 1;
   cm_tok_line = 1;
@@ -67,18 +72,33 @@ int cm_lexer_token_count(void) { return cm_token_count; }
 
 static void cm_user_action(void) {
   /* Capture start location before advancing past this match. */
-  cm_tok_line = yylineno;
+  cm_tok_line = cm_line;
   cm_tok_col = cm_col;
   cm_was_line_start = cm_at_line_start;
   for (int i = 0; i < yyleng; i++) {
     if (yytext[i] == '\n') {
       cm_at_line_start = 1;
+      cm_line++;
       cm_col = 1;
-      /* yylineno is maintained by Flex %option yylineno */
     } else {
       cm_at_line_start = 0;
       cm_col++;
     }
+  }
+  /* Bison %locations: 1-based start, inclusive end column. */
+  yylloc.first_line = cm_tok_line;
+  yylloc.first_column = cm_tok_col;
+  yylloc.last_line = cm_line;
+  yylloc.last_column = cm_col > 1 ? cm_col - 1 : 1;
+}
+
+/*
+ * Whitespace and comments are not "items" for directive detection (CM-LEX-005):
+ * a # after leading blanks or a comment on the same line is still a directive.
+ */
+static void cm_keep_line_start(void) {
+  if (cm_was_line_start) {
+    cm_at_line_start = 1;
   }
 }
 #define YY_USER_ACTION cm_user_action();
@@ -90,7 +110,7 @@ static void cm_user_action(void) {
       if (cm_token_count > CMINOR_MAX_TOKENS) {                                                \
         cm_token_limit_hit = 1;                                                                \
         diag_error(cm_lex_bag, DIAG_LIMIT_ERROR, "token count exceeds 4000", cm_lex_path,       \
-                   yylineno, cm_col);                                                          \
+                   cm_tok_line, cm_tok_col);                                                          \
       }                                                                                        \
     }                                                                                          \
     return (tok);                                                                              \
@@ -111,26 +131,27 @@ UNSUPPORTED3 "<<="|">>="|"+="|"-="|"*="|"/="|"%="|"&="|"|="|"^="
 
 %%
 
-{WS}                    { /* skipped */ }
-{LINE_COMMENT}          { /* skipped */ }
-{BLOCK_COMMENT}         { /* skipped */ }
+\n                      { /* line advance tracked in cm_user_action */ }
+{WS}                    { cm_keep_line_start(); }
+{LINE_COMMENT}          { cm_keep_line_start(); }
+{BLOCK_COMMENT}         { cm_keep_line_start(); }
 "/"\*([^*]|\*+[^*/])*\*? {
                           /* Unterminated block comment (greedy fallback). */
                           diag_error(cm_lex_bag, DIAG_LEXICAL_ERROR, "unterminated block comment",
-                                     cm_lex_path, yylineno, cm_col);
+                                     cm_lex_path, cm_tok_line, cm_tok_col);
                         }
 
 "\\"[\r]?\n             {
                           diag_error(cm_lex_bag, DIAG_UNSUPPORTED_LINE_SPLICING,
                                        "backslash line-splicing is not supported", cm_lex_path,
-                                       yylineno, cm_col);
+                                       cm_tok_line, cm_tok_col);
                         }
 
 "#"                     {
                           if (cm_was_line_start) {
                             diag_error(cm_lex_bag, DIAG_UNSUPPORTED_PREPROCESSING_DIRECTIVE,
                                          "preprocessing directives are not supported", cm_lex_path,
-                                         yylineno, cm_col);
+                                         cm_tok_line, cm_tok_col);
                             int c;
                             while ((c = input()) && c != '\n' && c != EOF) {
                             }
@@ -139,7 +160,7 @@ UNSUPPORTED3 "<<="|">>="|"+="|"-="|"*="|"/="|"%="|"&="|"|="|"^="
                             }
                           } else {
                             diag_error(cm_lex_bag, DIAG_LEXICAL_ERROR, "unexpected '#'", cm_lex_path,
-                                       yylineno, cm_col);
+                                       cm_tok_line, cm_tok_col);
                           }
                         }
 
@@ -147,7 +168,7 @@ UNSUPPORTED3 "<<="|">>="|"+="|"-="|"*="|"/="|"%="|"&="|"|="|"^="
                           if (cm_was_line_start) {
                             diag_error(cm_lex_bag, DIAG_UNSUPPORTED_PREPROCESSING_DIRECTIVE,
                                          "preprocessing directives are not supported", cm_lex_path,
-                                         yylineno, cm_col);
+                                         cm_tok_line, cm_tok_col);
                             int c;
                             while ((c = input()) && c != '\n' && c != EOF) {
                             }
@@ -156,21 +177,21 @@ UNSUPPORTED3 "<<="|">>="|"+="|"-="|"*="|"/="|"%="|"&="|"|="|"^="
                             }
                           } else {
                             diag_error(cm_lex_bag, DIAG_LEXICAL_ERROR, "unexpected digraph '%:'",
-                                       cm_lex_path, yylineno, cm_col);
+                                       cm_lex_path, cm_tok_line, cm_tok_col);
                           }
                         }
 
 {UNSUPPORTED3}          {
                           diag_error(cm_lex_bag, DIAG_UNSUPPORTED_FEATURE, "operator is not supported",
-                                     cm_lex_path, yylineno, cm_col);
+                                     cm_lex_path, cm_tok_line, cm_tok_col);
                         }
 {UNSUPPORTED2}          {
                           diag_error(cm_lex_bag, DIAG_UNSUPPORTED_FEATURE, "operator is not supported",
-                                     cm_lex_path, yylineno, cm_col);
+                                     cm_lex_path, cm_tok_line, cm_tok_col);
                         }
 "?"                     {
                           diag_error(cm_lex_bag, DIAG_UNSUPPORTED_FEATURE, "operator '?' is not supported",
-                                     cm_lex_path, yylineno, cm_col);
+                                     cm_lex_path, cm_tok_line, cm_tok_col);
                         }
 
 "int"                   { RETURN_AT_LINE_START(TOK_INT); }
@@ -209,17 +230,17 @@ UNSUPPORTED3 "<<="|">>="|"+="|"-="|"*="|"/="|"%="|"&="|"|="|"^="
 0[xX][0-9A-Fa-f]*       {
                           diag_error(cm_lex_bag, DIAG_UNSUPPORTED_FEATURE,
                                        "non-decimal integer literal is not supported",
-                                       cm_lex_path, yylineno, cm_col);
+                                       cm_lex_path, cm_tok_line, cm_tok_col);
                         }
 0[bB][01]*              {
                           diag_error(cm_lex_bag, DIAG_UNSUPPORTED_FEATURE,
                                        "non-decimal integer literal is not supported",
-                                       cm_lex_path, yylineno, cm_col);
+                                       cm_lex_path, cm_tok_line, cm_tok_col);
                         }
 0{DIGIT}+               {
                           diag_error(cm_lex_bag, DIAG_UNSUPPORTED_FEATURE,
                                        "leading-zero integer literal is not supported",
-                                       cm_lex_path, yylineno, cm_col);
+                                       cm_lex_path, cm_tok_line, cm_tok_col);
                         }
 {DIGIT}+                {
                           char *end = NULL;
@@ -227,18 +248,40 @@ UNSUPPORTED3 "<<="|">>="|"+="|"-="|"*="|"/="|"%="|"&="|"|="|"^="
                           if (end == yytext || *end != '\0' || v > 2147483647ULL) {
                             diag_error(cm_lex_bag, DIAG_UNSUPPORTED_FEATURE,
                                          "integer literal exceeds 2147483647", cm_lex_path,
-                                         yylineno, cm_col);
+                                         cm_tok_line, cm_tok_col);
                           } else {
                             yylval.ival = (int)v;
                             RETURN_AT_LINE_START(TOK_INT_LIT);
                           }
                         }
 
+{DIGIT}({DIGIT}|[A-Za-z_.])*  {
+                          diag_error(cm_lex_bag, DIAG_UNSUPPORTED_FEATURE,
+                                       "unsupported or malformed numeric literal (only decimal int literals are allowed)",
+                                       cm_lex_path, cm_tok_line, cm_tok_col);
+                        }
+
+"["|"]"                 {
+                          diag_error(cm_lex_bag, DIAG_UNSUPPORTED_FEATURE,
+                                       "arrays are not supported in C Minor", cm_lex_path,
+                                       cm_tok_line, cm_tok_col);
+                        }
+"&"|"|"|"^"|"~"         {
+                          diag_error(cm_lex_bag, DIAG_UNSUPPORTED_FEATURE,
+                                       "bitwise operators are not supported in C Minor", cm_lex_path,
+                                       cm_tok_line, cm_tok_col);
+                        }
+"."|":"                 {
+                          diag_error(cm_lex_bag, DIAG_UNSUPPORTED_FEATURE,
+                                       "operator is not supported in C Minor", cm_lex_path,
+                                       cm_tok_line, cm_tok_col);
+                        }
+
 {IDENT}                 {
                           if (cm_is_reserved_c23(yytext)) {
                             diag_error(cm_lex_bag, DIAG_UNSUPPORTED_FEATURE,
                                          "reserved word is not a C Minor identifier", cm_lex_path,
-                                         yylineno, cm_col);
+                                         cm_tok_line, cm_tok_col);
                           } else {
                             yylval.sval = cm_strdup(yytext);
                             RETURN_AT_LINE_START(TOK_IDENT);
@@ -248,22 +291,22 @@ UNSUPPORTED3 "<<="|">>="|"+="|"-="|"*="|"/="|"%="|"&="|"|="|"^="
 '([^\\'\n]|\\.)*'       {
                           diag_error(cm_lex_bag, DIAG_UNSUPPORTED_FEATURE,
                                        "string/character literals are not supported", cm_lex_path,
-                                       yylineno, cm_col);
+                                       cm_tok_line, cm_tok_col);
                         }
 \"([^\\\"\n]|\\.)*\"    {
                           diag_error(cm_lex_bag, DIAG_UNSUPPORTED_FEATURE,
                                        "string/character literals are not supported", cm_lex_path,
-                                       yylineno, cm_col);
+                                       cm_tok_line, cm_tok_col);
                         }
 
 .                       {
                           if ((unsigned char)yytext[0] > 127) {
                             diag_error(cm_lex_bag, DIAG_LEXICAL_ERROR,
-                                         "unsupported non-ASCII character", cm_lex_path, yylineno,
-                                         cm_col);
+                                         "unsupported non-ASCII character", cm_lex_path, cm_tok_line,
+                                         cm_tok_col);
                           } else {
                             diag_error(cm_lex_bag, DIAG_LEXICAL_ERROR, "unknown character",
-                                       cm_lex_path, yylineno, cm_col);
+                                       cm_lex_path, cm_tok_line, cm_tok_col);
                           }
                         }
 

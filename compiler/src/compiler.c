@@ -9,6 +9,7 @@
 #include "llvm_lowering.h"
 #include "parser.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -81,6 +82,17 @@ int compile_source(const SourceFile *source, CompileStage max_stage, DiagnosticB
     return -1;
   }
   result->ir = ir;
+
+  {
+    char why[512];
+    if (ir_validate(ir, why, sizeof(why)) != 0) {
+      char msg[640];
+      snprintf(msg, sizeof(msg), "internal error: invalid student IR (%s)", why);
+      diag_error(bag, DIAG_UNSUPPORTED_FEATURE, msg, source->path, 0, 0);
+      result->success = false;
+      return -1;
+    }
+  }
 
   if (max_stage == STAGE_IR) {
     result->success = true;

@@ -60,39 +60,55 @@ static void gs_appendf(GrowStr *gs, const char *fmt, ...) {
   free(heap);
 }
 
-static void mangle_into(char *buf, size_t cap, const char *name) {
-  size_t j = 0;
-  if (!name || cap == 0) {
-    if (cap) {
-      buf[0] = '\0';
-    }
-    return;
+/*
+ * Names are heap-allocated at their exact length. C Minor identifiers have no
+ * length cap below the 2,048-character line limit; truncating them would merge
+ * distinct locals into one LLVM value and produce invalid IR.
+ */
+static char *mangle_dup(const char *name) {
+  size_t n = name ? strlen(name) : 0;
+  char *out = malloc(n + 1);
+  if (!out) {
+    abort();
   }
-  for (size_t i = 0; name[i] && j + 1 < cap; i++) {
+  for (size_t i = 0; i < n; i++) {
     char c = name[i];
-    buf[j++] = (c == '.' || c == '-' || c == ' ') ? '_' : c;
+    out[i] = (c == '.' || c == '-' || c == ' ') ? '_' : c;
   }
-  buf[j] = '\0';
+  out[n] = '\0';
+  return out;
 }
 
-static void val_str(char *out, size_t cap, const IRValue *v) {
-  char mangled[128];
+static char *prefixed_dup(const char *prefix, const char *name) {
+  char *m = mangle_dup(name);
+  size_t n = strlen(prefix) + strlen(m) + 1;
+  char *out = malloc(n);
+  if (!out) {
+    abort();
+  }
+  snprintf(out, n, "%s%s", prefix, m);
+  free(m);
+  return out;
+}
+
+/* Operand text for an IR value: constant, %argN, %t_<temp> or %loc_<local>. */
+static char *val_dup(const IRValue *v) {
   if (v->kind == IR_VAL_CONST) {
-    snprintf(out, cap, "%d", v->as.constant);
-  } else if (v->kind == IR_VAL_TEMP) {
+    char buf[16];
+    snprintf(buf, sizeof(buf), "%d", v->as.constant);
+    return mangle_dup(buf);
+  }
+  if (v->kind == IR_VAL_TEMP) {
     /* Function parameters are named arg0..argN in student IR / LLVM formals. */
     if (v->as.name && strncmp(v->as.name, "arg", 3) == 0) {
-      snprintf(out, cap, "%%%s", v->as.name);
-    } else {
-      mangle_into(mangled, sizeof(mangled), v->as.name);
-      snprintf(out, cap, "%%t_%s", mangled);
+      return prefixed_dup("%", v->as.name);
     }
-  } else if (v->kind == IR_VAL_LOCAL) {
-    mangle_into(mangled, sizeof(mangled), v->as.name);
-    snprintf(out, cap, "%%loc_%s", mangled);
-  } else {
-    snprintf(out, cap, "0");
+    return prefixed_dup("%t_", v->as.name);
   }
+  if (v->kind == IR_VAL_LOCAL) {
+    return prefixed_dup("%loc_", v->as.name);
+  }
+  return mangle_dup("0");
 }
 
 static const IRFunction *find_func(const IRModule *mod, const char *name) {
@@ -122,80 +138,80 @@ static void lower_function(GrowStr *gs, const IRFunction *fn, const IRModule *mo
   gs_append(gs, ") {\n");
 
   static const char *cmp_ops[] = {"slt", "sle", "sgt", "sge", "eq", "ne"};
-  static const char *bin_ops[] = {"add", "sub", "mul", "sdiv", "srem"};
   int cmp_uid = 0;
   int br_uid = 0;
 
   for (size_t b = 0; b < fn->block_count; b++) {
     const IRBlock *block = &fn->blocks[b];
     {
-      char lab[128];
-      mangle_into(lab, sizeof(lab), block->label);
+      char *lab = mangle_dup(block->label);
       gs_appendf(gs, "%s:\n", lab);
+      free(lab);
     }
 
     for (size_t i = 0; i < block->instr_count; i++) {
       const IRInstr *ins = &block->instrs[i];
-      char vbuf[64];
-      char vbuf2[64];
 
       switch (ins->kind) {
       case IR_INSTR_ALLOC: {
-        char loc[128];
-        mangle_into(loc, sizeof(loc), ins->as.alloca.local_name);
+        char *loc = mangle_dup(ins->as.alloca.local_name);
         gs_appendf(gs, "  %%loc_%s = alloca i32, align 4\n", loc);
+        free(loc);
         break;
       }
       case IR_INSTR_STORE: {
-        char loc[128];
-        val_str(vbuf, sizeof(vbuf), &ins->as.store.value);
-        mangle_into(loc, sizeof(loc), ins->as.store.dest_local);
-        gs_appendf(gs, "  store i32 %s, ptr %%loc_%s, align 4\n", vbuf, loc);
+        char *v = val_dup(&ins->as.store.value);
+        char *loc = mangle_dup(ins->as.store.dest_local);
+        gs_appendf(gs, "  store i32 %s, ptr %%loc_%s, align 4\n", v, loc);
+        free(v);
+        free(loc);
         break;
       }
       case IR_INSTR_LOAD: {
-        char dest[128];
-        char loc[128];
-        mangle_into(dest, sizeof(dest), ins->as.load.dest_temp);
-        mangle_into(loc, sizeof(loc), ins->as.load.src_local);
+        char *dest = mangle_dup(ins->as.load.dest_temp);
+        char *loc = mangle_dup(ins->as.load.src_local);
         gs_appendf(gs, "  %%t_%s = load i32, ptr %%loc_%s, align 4\n", dest, loc);
+        free(dest);
+        free(loc);
         break;
       }
       case IR_INSTR_UNARY: {
-        char dest[128];
-        mangle_into(dest, sizeof(dest), ins->as.unary.dest_temp);
-        val_str(vbuf, sizeof(vbuf), &ins->as.unary.operand);
+        char *dest = mangle_dup(ins->as.unary.dest_temp);
+        char *v = val_dup(&ins->as.unary.operand);
         if (strcmp(ins->as.unary.op, "pos") == 0) {
-          gs_appendf(gs, "  %%t_%s = add i32 %s, 0\n", dest, vbuf);
+          gs_appendf(gs, "  %%t_%s = add i32 %s, 0\n", dest, v);
         } else if (strcmp(ins->as.unary.op, "neg") == 0) {
-          gs_appendf(gs, "  %%t_%s = sub i32 0, %s\n", dest, vbuf);
+          gs_appendf(gs, "  %%t_%s = sub i32 0, %s\n", dest, v);
         } else {
           int id = cmp_uid++;
-          gs_appendf(gs, "  %%cmp%d = icmp eq i32 %s, 0\n", id, vbuf);
+          gs_appendf(gs, "  %%cmp%d = icmp eq i32 %s, 0\n", id, v);
           gs_appendf(gs, "  %%t_%s = zext i1 %%cmp%d to i32\n", dest, id);
         }
+        free(dest);
+        free(v);
         break;
       }
       case IR_INSTR_BINOP: {
         bool is_cmp = false;
-        char dest[128];
-        mangle_into(dest, sizeof(dest), ins->as.binop.dest_temp);
         for (size_t c = 0; c < sizeof(cmp_ops) / sizeof(cmp_ops[0]); c++) {
           if (strcmp(ins->as.binop.op, cmp_ops[c]) == 0) {
             is_cmp = true;
             break;
           }
         }
-        val_str(vbuf, sizeof(vbuf), &ins->as.binop.left);
-        val_str(vbuf2, sizeof(vbuf2), &ins->as.binop.right);
+        char *dest = mangle_dup(ins->as.binop.dest_temp);
+        char *l = val_dup(&ins->as.binop.left);
+        char *r = val_dup(&ins->as.binop.right);
         if (is_cmp) {
           int id = cmp_uid++;
-          gs_appendf(gs, "  %%cmp%d = icmp %s i32 %s, %s\n", id, ins->as.binop.op, vbuf, vbuf2);
+          gs_appendf(gs, "  %%cmp%d = icmp %s i32 %s, %s\n", id, ins->as.binop.op, l, r);
           gs_appendf(gs, "  %%t_%s = zext i1 %%cmp%d to i32\n", dest, id);
         } else {
-          gs_appendf(gs, "  %%t_%s = %s i32 %s, %s\n", dest, ins->as.binop.op, vbuf, vbuf2);
+          gs_appendf(gs, "  %%t_%s = %s i32 %s, %s\n", dest, ins->as.binop.op, l, r);
         }
-        (void)bin_ops;
+        free(dest);
+        free(l);
+        free(r);
         break;
       }
       case IR_INSTR_CALL: {
@@ -204,46 +220,49 @@ static void lower_function(GrowStr *gs, const IRFunction *fn, const IRModule *mo
             callee && callee->return_type && strcmp(callee->return_type, "void") == 0 ? "void" : "i32";
         GrowStr args = {0};
         for (size_t a = 0; a < ins->as.call.arg_count; a++) {
-          val_str(vbuf, sizeof(vbuf), &ins->as.call.args[a]);
+          char *v = val_dup(&ins->as.call.args[a]);
           if (a) {
             gs_append(&args, ", ");
           }
-          gs_appendf(&args, "i32 %s", vbuf);
+          gs_appendf(&args, "i32 %s", v);
+          free(v);
         }
         if (strcmp(cret, "void") == 0) {
           gs_appendf(gs, "  call void @%s(%s)\n", ins->as.call.func_name, args.data ? args.data : "");
         } else {
-          char dest[128];
-          mangle_into(dest, sizeof(dest), ins->as.call.dest_temp);
+          char *dest = mangle_dup(ins->as.call.dest_temp);
           gs_appendf(gs, "  %%t_%s = call i32 @%s(%s)\n", dest, ins->as.call.func_name,
                      args.data ? args.data : "");
+          free(dest);
         }
         free(args.data);
         break;
       }
       case IR_INSTR_JMP: {
-        char lab[128];
-        mangle_into(lab, sizeof(lab), ins->as.jump.target_label);
+        char *lab = mangle_dup(ins->as.jump.target_label);
         gs_appendf(gs, "  br label %%%s\n", lab);
+        free(lab);
         break;
       }
       case IR_INSTR_BR: {
-        char then_l[128];
-        char else_l[128];
-        mangle_into(then_l, sizeof(then_l), ins->as.branch.then_label);
-        mangle_into(else_l, sizeof(else_l), ins->as.branch.else_label);
-        val_str(vbuf, sizeof(vbuf), &ins->as.branch.cond);
+        char *then_l = mangle_dup(ins->as.branch.then_label);
+        char *else_l = mangle_dup(ins->as.branch.else_label);
+        char *v = val_dup(&ins->as.branch.cond);
         int id = br_uid++;
-        gs_appendf(gs, "  %%brcond%d = icmp ne i32 %s, 0\n", id, vbuf);
+        gs_appendf(gs, "  %%brcond%d = icmp ne i32 %s, 0\n", id, v);
         gs_appendf(gs, "  br i1 %%brcond%d, label %%%s, label %%%s\n", id, then_l, else_l);
+        free(then_l);
+        free(else_l);
+        free(v);
         break;
       }
       case IR_INSTR_RET:
         if (!ins->as.ret.has_value) {
           gs_append(gs, "  ret void\n");
         } else {
-          val_str(vbuf, sizeof(vbuf), &ins->as.ret.value);
-          gs_appendf(gs, "  ret i32 %s\n", vbuf);
+          char *v = val_dup(&ins->as.ret.value);
+          gs_appendf(gs, "  ret i32 %s\n", v);
+          free(v);
         }
         break;
       default:
@@ -251,6 +270,12 @@ static void lower_function(GrowStr *gs, const IRFunction *fn, const IRModule *mo
       }
     }
 
+    /*
+     * Every LLVM basic block needs a terminator. The student IR leaves one off only
+     * where control cannot continue meaningfully: the end of a void body, or an
+     * unreachable "dead" block after return/break/continue. ir_validate() guarantees
+     * no terminator appears mid-block.
+     */
     if (block->instr_count == 0 || !is_terminator(block->instrs[block->instr_count - 1].kind)) {
       if (strcmp(ret, "void") == 0) {
         gs_append(gs, "  ret void\n");
@@ -273,6 +298,11 @@ int lower_ir_to_llvm(const IRModule *module, char **out_text) {
 
   GrowStr gs = {0};
   gs_append(&gs, "; Generated by cminorcc\n");
+  /*
+   * A fixed module name keeps llc's ".file" directive independent of the random
+   * temporary .ll path, so the emitted .s is deterministic (CM-NFR-004).
+   */
+  gs_append(&gs, "source_filename = \"cminor\"\n");
   gs_append(&gs, "target triple = \"");
   gs_append(&gs, CMINOR_TARGET_TRIPLE);
   gs_append(&gs, "\"\n\n");
