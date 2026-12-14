@@ -44,6 +44,7 @@ COMMON_SRCS = \
 	$(SRC_DIR)/c17/c17_sema.c \
 	$(SRC_DIR)/c17/c17_ir.c \
 	$(SRC_DIR)/c17/c17_llvm.c \
+	$(SRC_DIR)/c17/c17_opt.c \
 	$(SRC_DIR)/c17/c17_driver.c
 
 ifeq ($(USE_FLEX_BISON),1)

@@ -44,6 +44,44 @@ Including any other header, or a user `"file.h"`, is an `UNSUPPORTED_FEATURE` er
 - `long double` is treated as `double`
 - No optimization passes yet (planned milestone)
 
+## Optimizer (`--opt` / `-O1`, `--dump-opt-ir`)
+
+Extended C only (`compiler/src/c17/c17_opt.c`). These flags run optional passes
+on the typed student IR after it has been validated, and the result is
+validated again. The passes run before `--dump-ir`, `--emit-backend-ir` and `.s`
+output. `--dump-opt-ir` prints the optimized IR under a `# pass <name>: N`
+statistics header.
+
+The passes are:
+
+- constant folding
+- constant propagation, which also forwards stores to loads of locals whose
+  address is never taken, within a basic block
+- copy propagation
+- local CSE of pure operations
+- strength reduction: `mul`/`udiv`/`urem` by 2^k become `shl`/`lshr`/`and`;
+  signed division is never rewritten
+- integer algebraic identities
+- dead code, dead store and dead alloca elimination
+- folding of constant branches, and removal of blocks that become unreachable
+
+Folding wraps at each operand width. It never folds:
+
+- division or remainder by zero
+- `INT_MIN / -1`
+- shifts by the type width or more
+- `frem`
+- out-of-range float-to-int conversions
+- floating-point identities such as `x + 0.0`
+
+The student IR has no volatile accesses.
+
+In C Minor mode the flags are rejected with `COMMAND_ERROR` (exit 2), because
+optimization is not part of the C Minor SRS baseline. The Studio shows the
+optimizer output in the **Optimized IR** tab, but programs are still built
+without `--opt`. `tests/run_c17_tests.py` runs every C17 program a second time
+with `--opt`, and runs the IR checks in `tests/c17/opt/*.check`.
+
 ## Execution in the Studio
 
 The Studio sends `lang: "c17"` and the panel's `stdin`. The backend compiles and runs the job in a per-job Docker container. See [security_model.md](security_model.md) and [deployment.md](deployment.md).

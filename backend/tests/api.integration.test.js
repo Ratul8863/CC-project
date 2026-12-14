@@ -175,6 +175,22 @@ describe('API integration', () => {
     assert.equal(caps.body.languageNotes.stdoutSupported, false);
   });
 
+  (hasCompiler ? it : it.skip)('analyze returns optimized IR for C17 only', async () => {
+    const c17 = await request(server, 'POST', '/api/compiler/analyze', {
+      source: 'int main(void){int x=2*8; return x+0;}\n',
+      lang: 'c17',
+    });
+    assert.equal(c17.status, 200);
+    const opt = c17.body.result.optimizedIr;
+    assert.ok(opt && opt.text.includes('ret i32 16'));
+    assert.ok(opt.stats.instructionsAfter < opt.stats.instructionsBefore);
+    assert.ok(opt.stats.passes.some((p) => p.name === 'constant-folding' && p.count > 0));
+
+    const cm = await request(server, 'POST', '/api/compiler/analyze', { source: 'int main(void){ return 0; }\n' });
+    assert.equal(cm.status, 200);
+    assert.equal(cm.body.result.optimizedIr, null);
+  });
+
   it('process tracker cancels only registered children', async () => {
     const { createProcessTracker } = await import('../src/compiler/processTracker.js');
     const tracker = createProcessTracker();

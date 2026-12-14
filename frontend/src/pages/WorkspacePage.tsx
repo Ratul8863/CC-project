@@ -21,6 +21,7 @@ import { PipelineBar } from '../features/compiler/PipelineBar';
 import { TokenViewer } from '../features/tokens/TokenViewer';
 import { SymbolViewer } from '../features/symbols/SymbolViewer';
 import { IrViewer } from '../features/ir/IrViewer';
+import { OptimizedIrViewer } from '../features/ir/OptimizedIrViewer';
 import { ArtifactMenu } from '../features/artifacts/ArtifactMenu';
 import { buildArtifactLinks } from '../utils/artifacts';
 import { CodeArtifactViewer } from '../features/ir/CodeArtifactViewer';
@@ -50,7 +51,7 @@ const viewFallback = <div className="p-4 text-xs opacity-60">Loading view…</di
 const DRAFT_KEY = 'cminor-studio-draft';
 const STDIN_KEY = 'cminor-studio-stdin';
 
-type Tab = 'tokens' | 'ast' | 'symbols' | 'ir' | 'cfg' | 'llvm' | 'asm' | 'exec';
+type Tab = 'tokens' | 'ast' | 'symbols' | 'ir' | 'opt' | 'cfg' | 'llvm' | 'asm' | 'exec';
 type MobilePane = 'editor' | 'output';
 
 export function WorkspacePage() {
@@ -212,6 +213,7 @@ export function WorkspacePage() {
     ['ast', 'AST'],
     ['symbols', 'Symbols'],
     ['ir', 'Student IR'],
+    ['opt', 'Optimized IR'],
     ['cfg', 'CFG'],
     ['llvm', 'LLVM IR'],
     ['asm', 'Assembly'],
@@ -273,6 +275,13 @@ export function WorkspacePage() {
           <SymbolViewer symbols={isStale ? [] : result?.symbols || []} onNavigate={navigate} />
         )}
         {tab === 'ir' && <IrViewer studentIr={isStale ? null : result?.studentIr || null} />}
+        {tab === 'opt' && (
+          <OptimizedIrViewer
+            lang={isLangMode(result?.lang) && !isStale ? result.lang : lang}
+            studentIr={isStale ? null : result?.studentIr || null}
+            optimizedIr={isStale ? null : result?.optimizedIr || null}
+          />
+        )}
         {tab === 'cfg' && (
           <Suspense fallback={viewFallback}>
             <CfgViewer cfg={isStale ? [] : result?.cfg || []} />

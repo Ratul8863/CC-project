@@ -31,6 +31,9 @@ static void usage(FILE *out) {
         "  --dump-symbols          Print symbol table\n"
         "  --dump-ir               Print student IR\n"
         "  --emit-backend-ir       Emit LLVM IR text\n"
+        "  --opt, -O1              Optimise the student IR (--lang=c17 only)\n"
+        "  --dump-opt-ir           Print optimised student IR with pass statistics\n"
+        "                          (--lang=c17 only)\n"
         "  -o, --output <path>     Output file\n"
         "  --backend=llvm          Backend selection (llvm only)\n"
         "  --lang=cminor|c17       Source language: C Minor SRS baseline (default) or\n"
@@ -67,6 +70,9 @@ static int stage_flag_count(const CompilerOptions *opts) {
   if (opts->emit_backend_ir) {
     n++;
   }
+  if (opts->dump_opt_ir) {
+    n++;
+  }
   return n;
 }
 
@@ -97,6 +103,11 @@ int driver_parse_args(int argc, char **argv, CompilerOptions *opts) {
       opts->dump_ir = true;
     } else if (strcmp(arg, "--emit-backend-ir") == 0) {
       opts->emit_backend_ir = true;
+    } else if (strcmp(arg, "--opt") == 0 || strcmp(arg, "-O1") == 0) {
+      opts->optimize = true;
+    } else if (strcmp(arg, "--dump-opt-ir") == 0) {
+      opts->dump_opt_ir = true;
+      opts->optimize = true;
     } else if (strcmp(arg, "-o") == 0 || strcmp(arg, "--output") == 0) {
       if (i + 1 >= argc) {
         return DRIVER_EXIT_USAGE;
@@ -221,6 +232,17 @@ int driver_run(const CompilerOptions *opts) {
     fputs(text, stdout);
     free(text);
     return DRIVER_EXIT_OK;
+  }
+
+  if (opts->optimize && !(opts->lang && strcmp(opts->lang, "c17") == 0)) {
+    DiagnosticBag bag;
+    diag_init(&bag);
+    diag_error(&bag, DIAG_COMMAND_ERROR,
+               "--opt/-O1/--dump-opt-ir require --lang=c17; optimization is not part of the C Minor SRS baseline",
+               NULL, 0, 0);
+    diag_print_all(&bag, stderr);
+    diag_free(&bag);
+    return DRIVER_EXIT_USAGE;
   }
 
   if (!opts->source_path || !valid_source_suffix(opts->source_path)) {

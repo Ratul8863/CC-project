@@ -1,0 +1,7 @@
+contains lshr i32
+contains shl i32
+contains sdiv i32
+absent udiv
+absent urem
+absent mul i32
+stat strength-reduction >= 4

@@ -174,7 +174,9 @@ function executorInfo() {
     note:
       config.executor === 'docker'
         ? 'Each job runs in a throwaway container: no network, memory/CPU/PID limits, read-only root, non-root user.'
-        : runEnabled()
+        : config.executor === 'remote'
+          ? 'Jobs run in the runner sidecar: per-job directory and uid, cmrun time/memory/process limits, no network egress, read-only root.'
+          : runEnabled()
           ? 'UNSANDBOXED: user programs run directly on this host (ALLOW_UNSANDBOXED_RUN=1). Trusted local use only.'
           : 'Docker is unavailable: compilation runs locally; running user programs is disabled.',
   };
@@ -465,6 +467,7 @@ function baseJob(source, lang = 'cminor') {
     ast: null,
     symbols: [],
     studentIr: null,
+    optimizedIr: null,
     cfg: [],
     llvmIr: null,
     assembly: null,
@@ -678,7 +681,49 @@ async function analyzeSourceInner(ctx) {
     job.diagnostics.push(...parseDiagnostics(irDump.stderr));
     return false;
   }
+
+  // Extended C only: the student optimiser's output (cminorcc --dump-opt-ir), shown
+  // next to the unoptimised IR. The program itself is still built without --opt.
+  // C Minor has no optimiser: optimisation is not part of the C Minor SRS baseline.
+  if (ctx.lang === 'c17') {
+    const optDump = await dumpStage(ctx, '--dump-opt-ir');
+    if (tracker?.cancelled) return false;
+    if (optDump.exitCode === 0) {
+      const parsed = parseStudentIr(optDump.stdout);
+      job.optimizedIr = {
+        text: optDump.stdout,
+        functions: parsed.functions,
+        instructions: parsed.instructions,
+        stats: parseOptStats(optDump.stdout),
+      };
+    } else {
+      job.optimizedIr = { error: (optDump.stderr || optDump.error || 'optimizer failed').trim() };
+    }
+  }
   return true;
+}
+
+/** Parse the `# pass <name>: N` / `# instructions: A -> B` header of --dump-opt-ir. */
+export function parseOptStats(text) {
+  const stats = { passes: [], instructionsBefore: null, instructionsAfter: null, iterations: null };
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line.startsWith('#')) continue;
+    let m = line.match(/^# pass ([\w-]+):\s*(\d+)$/);
+    if (m) {
+      stats.passes.push({ name: m[1], count: Number(m[2]) });
+      continue;
+    }
+    m = line.match(/^# instructions:\s*(\d+)\s*->\s*(\d+)$/);
+    if (m) {
+      stats.instructionsBefore = Number(m[1]);
+      stats.instructionsAfter = Number(m[2]);
+      continue;
+    }
+    m = line.match(/^# iterations:\s*(\d+)$/);
+    if (m) stats.iterations = Number(m[1]);
+  }
+  return stats;
 }
 
 // Windows reports a 32-bit process exit code and crashes as NTSTATUS exceptions.
@@ -969,6 +1014,7 @@ export function publicJobView(job) {
           instructions: job.studentIr.instructions,
         }
       : null,
+    optimizedIr: job.optimizedIr || null,
     cfg: job.cfg,
     llvmIr: job.llvmIr,
     assembly: job.assembly,

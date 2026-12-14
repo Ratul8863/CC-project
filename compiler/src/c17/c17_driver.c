@@ -4,6 +4,7 @@
  */
 #include "c17.h"
 #include "c17_ir.h"
+#include "c17_opt.h"
 
 #include "backend.h"
 #include "compiler.h"
@@ -71,6 +72,22 @@ int c17_driver_run(const struct CompilerOptions *opts, SourceFile *source, Diagn
       snprintf(msg, sizeof(msg), "internal error: invalid student IR (%s)", why);
       diag_error(bag, DIAG_UNSUPPORTED_FEATURE, msg, source->path, 0, 0);
       return finish(DRIVER_EXIT_ERROR, bag);
+    }
+  }
+  if (opts->optimize) {
+    C17OptStats stats;
+    char why[512];
+    c17_optimize(m, &stats);
+    if (c17_ir_validate(m, why, sizeof(why)) != 0) {
+      char msg[640];
+      snprintf(msg, sizeof(msg), "internal error: optimizer produced invalid student IR (%s)", why);
+      diag_error(bag, DIAG_UNSUPPORTED_FEATURE, msg, source->path, 0, 0);
+      return finish(DRIVER_EXIT_ERROR, bag);
+    }
+    if (opts->dump_opt_ir) {
+      c17_opt_stats_print(&stats, stdout);
+      c17_ir_dump(m, stdout);
+      return finish(DRIVER_EXIT_OK, bag);
     }
   }
   if (opts->dump_ir) {

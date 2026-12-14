@@ -1,0 +1,7 @@
+contains ret i32 16
+absent mul i32
+absent load
+absent alloca
+max-instructions 1
+stat constant-folding >= 1
+stat algebraic-simplification >= 0

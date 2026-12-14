@@ -33,6 +33,10 @@ typedef struct CompilerOptions {
   bool dump_ir;
   bool emit_backend_ir;
 
+  /* Extended C mode only (--lang=c17): run the student IR optimiser. */
+  bool optimize;    /* --opt / -O1 */
+  bool dump_opt_ir; /* --dump-opt-ir: print optimised IR with pass statistics */
+
   /* Reserved for SRS optional QBE path; implementation may ignore. */
   const char *backend; /* "llvm" */
 
