@@ -1,7 +1,13 @@
 import Editor, { OnMount } from '@monaco-editor/react';
 import { useEffect, useRef } from 'react';
 import type { Diagnostic } from '../../types/compiler';
-import { CMINOR_LANGUAGE_ID, registerCMinor } from '../../utils/cminorLanguage';
+import { registerCMinor } from '../../utils/cminorLanguage';
+import { formatC } from '../../utils/formatC';
+
+/** Imperative actions the workspace can trigger on the editor. */
+export interface EditorHandle {
+  format: () => void;
+}
 
 function defineThemes(monaco: typeof import('monaco-editor')) {
   monaco.editor.defineTheme('cminor-dark', {
@@ -56,15 +62,28 @@ export function SourceEditor({
   diagnostics,
   theme,
   reveal,
+  onRun,
+  onSave,
+  onReady,
 }: {
   value: string;
   onChange: (v: string) => void;
   diagnostics: Diagnostic[];
   theme: 'light' | 'dark';
   reveal?: { line: number; column: number } | null;
+  /** Ctrl/Cmd+Enter */
+  onRun?: () => void;
+  /** Ctrl/Cmd+S */
+  onSave?: () => void;
+  onReady?: (handle: EditorHandle) => void;
 }) {
   const editorRef = useRef<import('monaco-editor').editor.IStandaloneCodeEditor | null>(null);
   const monacoRef = useRef<typeof import('monaco-editor') | null>(null);
+  // Keybindings are registered once; keep the latest callbacks in refs.
+  const runRef = useRef(onRun);
+  const saveRef = useRef(onSave);
+  runRef.current = onRun;
+  saveRef.current = onSave;
 
   const onMount: OnMount = (editor, monaco) => {
     editorRef.current = editor;
@@ -72,6 +91,21 @@ export function SourceEditor({
     registerCMinor(monaco);
     defineThemes(monaco);
     monaco.editor.setTheme(theme === 'dark' ? 'cminor-dark' : 'cminor-light');
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => runRef.current?.());
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => saveRef.current?.());
+    onReady?.({
+      format: () => {
+        const model = editor.getModel();
+        if (!model) return;
+        const before = model.getValue();
+        const after = formatC(before);
+        if (after === before) return;
+        // executeEdits keeps the change on the undo stack (Ctrl+Z restores).
+        editor.pushUndoStop();
+        editor.executeEdits('format', [{ range: model.getFullModelRange(), text: after }]);
+        editor.pushUndoStop();
+      },
+    });
   };
 
   useEffect(() => {
@@ -109,7 +143,7 @@ export function SourceEditor({
   return (
     <Editor
       height="100%"
-      language={CMINOR_LANGUAGE_ID}
+      language="c"
       theme={theme === 'dark' ? 'cminor-dark' : 'cminor-light'}
       value={value}
       onChange={(v) => onChange(v ?? '')}

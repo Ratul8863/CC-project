@@ -60,7 +60,7 @@ export function SymbolViewer({
                 <td className="p-2 text-muted max-w-[140px] truncate" title={s.id}>
                   {s.id}
                 </td>
-                <td className="p-2">{s.name}</td>
+                <td className="p-2">{s.name ?? (s as { raw?: string }).raw ?? '—'}</td>
                 <td className="p-2 text-accent">{s.kind}</td>
                 <td className="p-2">{s.type}</td>
                 <td className="p-2">{s.scope}</td>

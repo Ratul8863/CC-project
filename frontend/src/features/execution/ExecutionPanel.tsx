@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, ClipboardCopy, Eraser, Timer, AlertTriangle } from 'lucide-react';
+import { CheckCircle2, ClipboardCopy, Eraser, Timer, AlertTriangle, ShieldCheck, Keyboard } from 'lucide-react';
 import type { CompileResult } from '../../types/compiler';
+import type { LangMode } from '../../utils/language';
+
+const CMINOR_IO_NOTE =
+  'C Minor has no printf/scanf or other I/O builtins. Programs communicate results via the process exit code from main.';
+const C17_IO_NOTE =
+  'Extended C mode links the real C library: printf/puts/putchar write to stdout, scanf/getchar read the Input (stdin) panel.';
+
+export const STDIN_MAX_BYTES = 64 * 1024;
 
 type ConsoleState =
   | 'ready'
@@ -106,7 +114,10 @@ export function ExecutionPanel({
   networkError,
   isStale,
   clientCancelled = false,
-  runTimeoutMs,
+  runTimeoutMs: runTimeoutDefault,
+  lang = 'cminor',
+  stdin = '',
+  onStdinChange,
 }: {
   result: CompileResult | null;
   busy: 'check' | 'analyze' | 'compile' | 'run' | null;
@@ -114,6 +125,9 @@ export function ExecutionPanel({
   isStale: boolean;
   clientCancelled?: boolean;
   runTimeoutMs?: number;
+  lang?: LangMode;
+  stdin?: string;
+  onStdinChange?: (v: string) => void;
 }) {
   const [cleared, setCleared] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -126,6 +140,10 @@ export function ExecutionPanel({
   const timings = result?.timings;
   const ex = result?.execution;
   const notes = result?.languageNotes;
+  const runTimeoutMs = ex?.limits?.timeoutMs ?? runTimeoutDefault;
+  const resultLang: LangMode = result?.lang ?? lang;
+  const stdinBytes = new TextEncoder().encode(stdin).length;
+  const stdinTooLarge = stdinBytes > STDIN_MAX_BYTES;
 
   const banner = useMemo(() => {
     switch (consoleState) {
@@ -219,8 +237,11 @@ export function ExecutionPanel({
         <div>
           <div className="text-sm font-semibold text-ink">Execution</div>
           <p className="text-xs text-muted mt-1 max-w-xl leading-relaxed">
-            {notes?.ioNote ||
-              'C Minor has no printf/scanf or other I/O builtins. Programs communicate results via the process exit code from main.'}
+            {lang === 'c17'
+              ? notes?.stdinSupported || resultLang === 'c17'
+                ? notes?.ioNote || C17_IO_NOTE
+                : C17_IO_NOTE
+              : notes?.ioNote || CMINOR_IO_NOTE}
           </p>
         </div>
         <div className="flex gap-1.5">
@@ -239,6 +260,66 @@ export function ExecutionPanel({
           </button>
         </div>
       </div>
+
+      {lang === 'c17' ? (
+        <div className="rounded-xl border border-line bg-surface p-3 shadow-panel">
+          <label
+            htmlFor="stdin-input"
+            className="flex items-center justify-between gap-2 text-[10px] uppercase tracking-[0.12em] text-muted font-semibold mb-2"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Keyboard size={12} />
+              Input (stdin)
+            </span>
+            <span className={`normal-case tracking-normal font-mono ${stdinTooLarge ? 'text-[color:var(--err)]' : ''}`}>
+              {stdinBytes} / {STDIN_MAX_BYTES} bytes
+            </span>
+          </label>
+          <textarea
+            id="stdin-input"
+            className="w-full min-h-[5rem] resize-y rounded-lg border border-line bg-[var(--editor)] p-2 font-mono text-[12px] leading-relaxed text-ink focus:outline-none focus:ring-1 focus:ring-[color:var(--accent)]"
+            spellCheck={false}
+            placeholder="Text typed here is sent to the program's standard input when you press Run."
+            value={stdin}
+            onChange={(e) => onStdinChange?.(e.target.value)}
+          />
+          {stdinTooLarge ? (
+            <p className="text-[11px] text-[color:var(--err)] mt-1">Input exceeds the 64 KiB limit.</p>
+          ) : null}
+        </div>
+      ) : (
+        <div className="rounded-xl border border-line bg-surface px-3 py-2 text-[11px] text-muted">
+          Standard input is not available in C Minor (SRS) mode — switch to C17 (Extended) to read input.
+        </div>
+      )}
+
+      {ex?.sandbox ? (
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span
+            className={`status-pill border-transparent ${
+              ex.sandbox === 'docker'
+                ? 'bg-[var(--ok-soft)] text-[color:var(--ok)]'
+                : 'bg-[var(--warn-soft)] text-[color:var(--warn)]'
+            }`}
+            title={ex.sandbox === 'docker' ? 'Program ran in an isolated container' : 'Program ran on the local host'}
+          >
+            <ShieldCheck size={12} />
+            {ex.sandbox === 'docker' ? 'Docker sandbox' : 'Local (not sandboxed)'}
+          </span>
+          {ex.limits ? (
+            <span className="status-pill bg-surface text-muted font-mono">
+              {[
+                ex.limits.timeoutMs != null ? `time ${fmtMs(ex.limits.timeoutMs)}` : null,
+                ex.limits.memoryMb != null ? `mem ${ex.limits.memoryMb} MB` : null,
+                ex.limits.cpus != null ? `cpu ${ex.limits.cpus}` : null,
+                ex.limits.pids != null ? `pids ${ex.limits.pids}` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
 
       <div
         className={`rounded-xl border px-3 py-2.5 text-xs flex items-start gap-2 ${
@@ -364,17 +445,19 @@ export function ExecutionPanel({
                   <div>
                     <div className="text-muted text-[10px] uppercase tracking-wider mb-1">stdout</div>
                     {stdoutText ? (
-                      <div className="text-ink">{stdoutText}</div>
+                      <pre className="text-ink whitespace-pre-wrap break-words m-0 font-mono">{stdoutText}</pre>
                     ) : (
                       <div className="text-muted">
-                        (no standard output — C Minor has no I/O builtins; use the program exit code)
+                        {resultLang === 'c17'
+                          ? '(no standard output)'
+                          : '(no standard output — C Minor has no I/O builtins; use the program exit code)'}
                       </div>
                     )}
                   </div>
                   <div>
                     <div className="text-muted text-[10px] uppercase tracking-wider mb-1">stderr</div>
                     {stderrText ? (
-                      <div className="text-[color:var(--err)]">{stderrText}</div>
+                      <pre className="text-[color:var(--err)] whitespace-pre-wrap break-words m-0 font-mono">{stderrText}</pre>
                     ) : (
                       <div className="text-muted">(empty)</div>
                     )}

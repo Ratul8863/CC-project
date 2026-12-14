@@ -49,6 +49,11 @@ export interface ExecutionInfo {
   stdout: string;
   stderr: string;
   outcome?: ExecutionOutcome;
+  /** Raw platform exit code before normalisation (e.g. Windows NTSTATUS). */
+  nativeExitCode?: number | null;
+  /** Where the program ran: an isolated Docker container or the local host. */
+  sandbox?: 'docker' | 'local';
+  limits?: { timeoutMs?: number; memoryMb?: number; pids?: number; cpus?: number };
 }
 
 export interface PipelineTimings {
@@ -70,6 +75,8 @@ export interface LanguageNotes {
 export interface CompileResult {
   jobId: string;
   sourceHash: string;
+  /** Language mode echoed by the backend ('cminor' | 'c17'); absent on older backends. */
+  lang?: 'cminor' | 'c17';
   status: string;
   compilerVersion: string | null;
   backend: string;
