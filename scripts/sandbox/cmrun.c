@@ -7,6 +7,10 @@
  * size, no core dumps), kills the whole group with SIGKILL when the wall-clock
  * timeout expires, and writes exactly one line to <status_file>:
  *   "exit N" | "signal N" | "timeout" | "error <msg>"
+ * Optional extra limits come from the environment (unset = not applied):
+ *   CMRUN_AS_MB   RLIMIT_AS (address space) in MiB  — memory hogs get ENOMEM
+ *   CMRUN_NPROC   RLIMIT_NPROC (processes of this uid) — fork bombs get EAGAIN
+ * Both are removed from the environment before <program> starts.
  * The program's stdin/stdout/stderr are inherited unchanged. A status file is
  * used because a process exit status alone cannot distinguish "return 139"
  * from "killed by SIGSEGV".
@@ -29,6 +33,16 @@ static void write_status(const char *path, const char *text) {
   fputs(text, f);
   fputc('\n', f);
   fclose(f);
+}
+
+static void env_limit(const char *name, int resource, rlim_t scale) {
+  const char *v = getenv(name);
+  if (!v || !*v) return;
+  char *end = NULL;
+  long long n = strtoll(v, &end, 10);
+  if (end == v || n <= 0) return;
+  struct rlimit lim = {(rlim_t)n * scale, (rlim_t)n * scale};
+  setrlimit(resource, &lim);
 }
 
 static long long now_ms(void) {
@@ -59,6 +73,10 @@ int main(int argc, char **argv) {
     setrlimit(RLIMIT_FSIZE, &fsize);
     struct rlimit core = {0, 0};
     setrlimit(RLIMIT_CORE, &core);
+    env_limit("CMRUN_AS_MB", RLIMIT_AS, (rlim_t)1 << 20);
+    env_limit("CMRUN_NPROC", RLIMIT_NPROC, 1);
+    unsetenv("CMRUN_AS_MB");
+    unsetenv("CMRUN_NPROC");
     execv(argv[3], &argv[3]);
     fprintf(stderr, "cmrun: cannot execute %s: %s\n", argv[3], strerror(errno));
     _exit(127);

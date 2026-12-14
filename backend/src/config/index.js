@@ -36,7 +36,7 @@ const corsOrigin = (process.env.CORS_ORIGIN || 'http://127.0.0.1:5173,http://loc
   .filter(Boolean);
 
 // Execution sandbox: 'docker' runs every compile/run job in a throwaway container
-// (see sandbox.js); 'local' runs the toolchain on this host and refuses to run user
+// (see sandbox.js); 'remote' sends every step to the runner sidecar (compose); 'local' runs the toolchain on this host and refuses to run user
 // programs unless ALLOW_UNSANDBOXED_RUN=1. 'auto' picks docker when the daemon answers.
 function dockerAvailable() {
   try {
@@ -52,7 +52,7 @@ function dockerAvailable() {
 }
 const executorSetting = (process.env.CMINOR_EXECUTOR || 'auto').toLowerCase();
 const executor =
-  executorSetting === 'docker' || executorSetting === 'local'
+  executorSetting === 'docker' || executorSetting === 'local' || executorSetting === 'remote'
     ? executorSetting
     : dockerAvailable()
       ? 'docker'
@@ -92,6 +92,15 @@ export const config = {
   // (docker-compose); job containers then mount only their own sub-path.
   jobsVolume: process.env.CMINOR_JOBS_VOLUME || '',
   allowUnsandboxedRun: boolEnv('ALLOW_UNSANDBOXED_RUN', false),
+  // CMINOR_EXECUTOR=remote: the runner sidecar's job agent (docker-compose).
+  runnerUrl: process.env.CMINOR_RUNNER_URL || 'http://runner:8080',
+  remote: {
+    maxJobBytes: intEnv('RUNNER_MAX_JOB_BYTES', 16 * 1024 * 1024),
+    slackMs: intEnv('RUNNER_SLACK_MS', 15000),
+    // informational (reported by /api/health); enforced by the agent's own env
+    programMemoryMb: intEnv('RUNNER_PROGRAM_AS_MB', 256),
+    nproc: intEnv('RUNNER_NPROC', 32),
+  },
   sandbox: {
     memoryMb: intEnv('SANDBOX_MEMORY_MB', 256),
     cpus: Number.parseFloat(process.env.SANDBOX_CPUS || '1') || 1,

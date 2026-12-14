@@ -16,7 +16,9 @@ async function main() {
     console.log(
       config.executor === 'docker'
         ? `Executor: docker sandbox (image ${config.runnerImage}, ${config.sandbox.memoryMb} MiB, ${config.sandbox.cpus} CPU, ${config.sandbox.pids} PIDs, no network)`
-        : `Executor: local (${config.allowUnsandboxedRun ? 'UNSANDBOXED program execution enabled' : 'program execution disabled: Docker unavailable'})`,
+        : config.executor === 'remote'
+          ? `Executor: remote runner sidecar (${config.runnerUrl})`
+          : `Executor: local (${config.allowUnsandboxedRun ? 'UNSANDBOXED program execution enabled' : 'program execution disabled: Docker unavailable'})`,
     );
   });
 

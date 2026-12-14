@@ -7,6 +7,12 @@
  *          directory is the only writable mount. Every toolchain step and the
  *          user program run inside it via `docker exec`; the container is
  *          removed when the job ends, times out or is cancelled.
+ *  remote: every step is POSTed to the runner sidecar's job agent
+ *          (scripts/sandbox/runner_agent.mjs, docker-compose service `runner`):
+ *          the job's files travel with the request, the agent runs the step in
+ *          a fresh directory under a per-request uid with cmrun limits, and new
+ *          or changed files come back into the job directory here. No Docker
+ *          socket is needed by the web container.
  *  local:  the toolchain runs on this host. User programs are NOT run unless
  *          ALLOW_UNSANDBOXED_RUN=1 (trusted local development only).
  *
@@ -60,6 +66,16 @@ export function buildDockerExecProgramArgs({ jobId, timeoutMs, statusFile, exe =
 }
 
 export function sandboxLimits() {
+  if (config.executor === 'remote') {
+    return {
+      timeoutMs: config.runTimeoutMs,
+      memoryMb: config.remote.programMemoryMb,
+      pids: config.remote.nproc,
+      network: 'internal (no egress)',
+      readOnlyRoot: true,
+      user: 'per-job uid',
+    };
+  }
   return {
     timeoutMs: config.runTimeoutMs,
     memoryMb: config.sandbox.memoryMb,
@@ -69,6 +85,40 @@ export function sandboxLimits() {
     readOnlyRoot: true,
     user: '10001',
   };
+}
+
+/**
+ * Program stdin as bytes, without a leading UTF-8 byte-order mark. Editors and
+ * .NET pipes (UTF-8 console encoding with preamble) prepend EF BB BF; C stdio
+ * then sees three junk bytes and scanf("%d") fails on the very first read.
+ */
+export function normalizeProgramInput(input) {
+  if (input == null) return '';
+  if (Buffer.isBuffer(input)) {
+    return input.length >= 3 && input[0] === 0xef && input[1] === 0xbb && input[2] === 0xbf
+      ? input.subarray(3)
+      : input;
+  }
+  const s = String(input);
+  return s.charCodeAt(0) === 0xfeff ? s.slice(1) : s;
+}
+
+/** Map a cmrun status line ("exit N" | "signal N" | "timeout" | "error ...") onto a run result. */
+export function applyCmrunStatus(r, status) {
+  const out = { ...r, nativeExitCode: r.exitCode, exitCode: null, signal: null };
+  let m;
+  if (status === 'timeout') {
+    out.timedOut = true;
+    out.signal = 'SIGKILL';
+  } else if ((m = status.match(/^exit (\d+)$/))) {
+    out.exitCode = Number(m[1]);
+  } else if ((m = status.match(/^signal (\d+)$/))) {
+    out.signal = SIGNAL_NAMES[Number(m[1])] || `SIG${m[1]}`;
+  } else if (!r.timedOut && !r.cancelled) {
+    out.spawnError = true;
+    out.error = status || (r.stderr || '').trim().slice(0, 300) || 'SANDBOX_RUN_FAILED';
+  }
+  return out;
 }
 
 function infraResult(error, stderr = '') {
@@ -139,7 +189,7 @@ class DockerExecutor {
     const r = await runProcess(
       config.dockerPath,
       buildDockerExecProgramArgs({ jobId: this.jobId, timeoutMs, statusFile, exe: `./${exe}` }),
-      { timeoutMs: timeoutMs + 10000, input, tracker: this.tracker, maxOutputBytes: config.runMaxOutputBytes },
+      { timeoutMs: timeoutMs + 10000, input: normalizeProgramInput(input), tracker: this.tracker, maxOutputBytes: config.runMaxOutputBytes },
     );
     let status = '';
     try {
@@ -148,20 +198,7 @@ class DockerExecutor {
     } catch {
       /* no status: supervisor did not finish (host timeout or cancel) */
     }
-    const out = { ...r, nativeExitCode: r.exitCode, exitCode: null, signal: null };
-    let m;
-    if (status === 'timeout') {
-      out.timedOut = true;
-      out.signal = 'SIGKILL';
-    } else if ((m = status.match(/^exit (\d+)$/))) {
-      out.exitCode = Number(m[1]);
-    } else if ((m = status.match(/^signal (\d+)$/))) {
-      out.signal = SIGNAL_NAMES[Number(m[1])] || `SIG${m[1]}`;
-    } else if (!r.timedOut && !r.cancelled) {
-      out.spawnError = true;
-      out.error = status || r.stderr.trim().slice(0, 300) || 'SANDBOX_RUN_FAILED';
-    }
-    return out;
+    return applyCmrunStatus(r, status);
   }
 
   async close() {
@@ -170,6 +207,133 @@ class DockerExecutor {
     if (!this.started) return;
     await this.started;
     await runProcess(config.dockerPath, ['rm', '-f', this.name], { timeoutMs: 20000 });
+  }
+}
+
+const JOB_FILE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+
+/** Pure: the JSON body the remote executor sends to the runner agent (exported for tests). */
+export function buildRemoteRequest({ cmd, args = [], exe, input, timeoutMs, maxOutputBytes, files }) {
+  const body = { cmd, args: args.map(String), timeoutMs, files };
+  if (exe !== undefined) body.exe = exe;
+  if (maxOutputBytes) body.maxOutputBytes = maxOutputBytes;
+  if (input != null && input !== '') body.input = Buffer.from(input).toString('base64');
+  return body;
+}
+
+export class RemoteExecutor {
+  constructor({ dir, tracker, runnerUrl = config.runnerUrl }) {
+    this.kind = 'remote';
+    this.dir = dir;
+    this.tracker = tracker;
+    this.url = String(runnerUrl || '').replace(/\/+$/, '');
+    this.controllers = new Set();
+    tracker?.onCancel(() => this.close());
+  }
+
+  async readJobFiles() {
+    const files = {};
+    let total = 0;
+    for (const name of await fs.readdir(this.dir)) {
+      if (!JOB_FILE_RE.test(name) || name.startsWith('.')) continue;
+      const p = path.join(this.dir, name);
+      const st = await fs.lstat(p).catch(() => null);
+      if (!st?.isFile()) continue;
+      total += st.size;
+      if (total > config.remote.maxJobBytes) break;
+      files[name] = (await fs.readFile(p)).toString('base64');
+    }
+    return files;
+  }
+
+  async writeBack(files) {
+    for (const [name, b64] of Object.entries(files || {})) {
+      if (!JOB_FILE_RE.test(name)) continue; /* never trust names coming back */
+      const full = path.resolve(this.dir, name);
+      if (path.dirname(full) !== path.resolve(this.dir)) continue;
+      await fs.writeFile(full, Buffer.from(String(b64), 'base64'));
+    }
+  }
+
+  async step({ cmd, args, exe, input, timeoutMs, maxOutputBytes }) {
+    if (this.tracker?.cancelled) {
+      return { ...infraResult('CANCELLED'), spawnError: false, cancelled: true };
+    }
+    const started = Date.now();
+    const ac = new AbortController();
+    this.controllers.add(ac);
+    let hostTimedOut = false;
+    const timer = setTimeout(() => { hostTimedOut = true; ac.abort(); }, timeoutMs + config.remote.slackMs);
+    const argv = [`${this.url}/exec`, cmd, ...(exe ? [exe] : []), ...(args || [])];
+    try {
+      const body = buildRemoteRequest({ cmd, args, exe, input, timeoutMs, maxOutputBytes, files: await this.readJobFiles() });
+      const res = await fetch(`${this.url}/exec`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: ac.signal,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { ...infraResult('RUNNER_REJECTED', String(data.error || res.status)), argv, durationMs: Date.now() - started };
+      }
+      await this.writeBack(data.files);
+      return {
+        ok: true, exitCode: null, signal: null, error: null, spawnError: false,
+        stdout: data.stdout || '', stderr: data.stderr || '',
+        durationMs: data.durationMs ?? Date.now() - started,
+        timedOut: false, truncated: Boolean(data.truncated), cancelled: false, argv,
+        status: String(data.status || ''),
+      };
+    } catch (e) {
+      const cancelled = Boolean(this.tracker?.cancelled);
+      return {
+        ...infraResult(cancelled ? 'CANCELLED' : hostTimedOut ? 'RUNNER_TIMEOUT' : 'RUNNER_UNAVAILABLE', String(e.cause?.message || e.message || e)),
+        spawnError: !cancelled,
+        cancelled,
+        timedOut: hostTimedOut,
+        argv,
+        durationMs: Date.now() - started,
+      };
+    } finally {
+      clearTimeout(timer);
+      this.controllers.delete(ac);
+    }
+  }
+
+  /** Toolchain step: map the supervisor status onto a plain process result. */
+  async tool(cmd, args, { timeoutMs = config.compileTimeoutMs, input, maxOutputBytes } = {}) {
+    const r = await this.step({ cmd, args, input, timeoutMs, maxOutputBytes });
+    if (r.status === undefined) return r;
+    const out = applyCmrunStatus(r, r.status);
+    delete out.status;
+    delete out.nativeExitCode;
+    if (out.timedOut) out.error = 'TIMEOUT';
+    out.ok = out.exitCode === 0;
+    return out;
+  }
+
+  cminorcc(args, opts) {
+    return this.tool('cminorcc', args, opts);
+  }
+
+  cc(args, opts) {
+    return this.tool('cc', args, opts);
+  }
+
+  async runProgram(exe, { input = '', timeoutMs = config.runTimeoutMs } = {}) {
+    const r = await this.step({
+      cmd: 'run', args: [], exe, input: normalizeProgramInput(input), timeoutMs, maxOutputBytes: config.runMaxOutputBytes,
+    });
+    if (r.status === undefined) return r;
+    const out = applyCmrunStatus(r, r.status);
+    delete out.status;
+    out.ok = out.exitCode === 0;
+    return out;
+  }
+
+  async close() {
+    for (const ac of this.controllers) ac.abort();
   }
 }
 
@@ -192,7 +356,7 @@ class LocalExecutor {
     return runProcess(path.join(this.dir, exe), [], {
       cwd: this.dir,
       timeoutMs,
-      input,
+      input: normalizeProgramInput(input),
       tracker: this.tracker,
       maxOutputBytes: config.runMaxOutputBytes,
     });
@@ -202,13 +366,16 @@ class LocalExecutor {
 }
 
 export function createExecutor({ jobId, dir, tracker }) {
-  return config.executor === 'docker'
-    ? new DockerExecutor({ jobId, dir, tracker })
-    : new LocalExecutor({ dir, tracker });
+  if (config.executor === 'docker') return new DockerExecutor({ jobId, dir, tracker });
+  if (config.executor === 'remote') return new RemoteExecutor({ dir, tracker });
+  return new LocalExecutor({ dir, tracker });
 }
 
 export function runEnabled() {
-  return config.allowNativeRun && (config.executor === 'docker' || config.allowUnsandboxedRun);
+  return (
+    config.allowNativeRun &&
+    (config.executor === 'docker' || config.executor === 'remote' || config.allowUnsandboxedRun)
+  );
 }
 
 /** One-shot command in a throwaway sandbox container (capabilities/health). */

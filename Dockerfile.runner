@@ -8,6 +8,11 @@
 # assembling/linking, and the cmrun supervisor.
 #
 # Build from the repository root:  docker build -f Dockerfile.runner -t cminor-runner:local .
+#
+# Target `agent` (cminor-runner-agent:local) is the docker-compose `runner`
+# sidecar: the same toolchain plus Node and scripts/sandbox/runner_agent.mjs,
+# a small HTTP job server reachable only on the internal compose network.
+# The default (last) stage is still the plain per-job runner image.
 FROM alpine:3.22 AS build
 RUN apk add --no-cache build-base flex bison make
 WORKDIR /src
@@ -17,7 +22,7 @@ RUN make -C compiler USE_FLEX_BISON=1 -j"$(getconf _NPROCESSORS_ONLN)" \
  && test -x /src/cminorcc \
  && gcc -O2 -Wall -Wextra -o /src/cmrun /src/cmrun.c
 
-FROM alpine:3.22
+FROM alpine:3.22 AS runner
 RUN apk add --no-cache llvm20 gcc musl-dev binutils \
  && adduser -D -H -u 10001 -s /sbin/nologin runner
 ENV PATH="/opt/cminor/bin:/usr/lib/llvm20/bin:${PATH}"
@@ -26,3 +31,14 @@ COPY --from=build /src/cmrun /opt/cminor/bin/cmrun
 USER 10001:10001
 WORKDIR /job
 CMD ["cminorcc", "--version"]
+
+FROM runner AS agent
+USER root
+RUN apk add --no-cache nodejs
+COPY scripts/sandbox/runner_agent.mjs /opt/cminor/agent/runner_agent.mjs
+WORKDIR /
+EXPOSE 8080
+CMD ["node", "/opt/cminor/agent/runner_agent.mjs"]
+
+# default target: the per-job runner image used by CMINOR_EXECUTOR=docker
+FROM runner

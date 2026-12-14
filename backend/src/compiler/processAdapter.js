@@ -81,6 +81,9 @@ export function runProcess(executable, args, options = {}) {
     child.stdout.on('data', (c) => append('out', c));
     child.stderr.on('data', (c) => append('err', c));
 
+    // A program that exits without reading stdin closes the pipe: ignore EPIPE
+    // instead of letting an unhandled 'error' event take the server down.
+    child.stdin.on('error', () => {});
     if (input != null) {
       child.stdin.write(input);
       child.stdin.end();
