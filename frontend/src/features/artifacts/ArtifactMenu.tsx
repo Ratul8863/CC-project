@@ -29,6 +29,11 @@ export function ArtifactMenu({ links }: { links: ArtifactLink[] }) {
         type="button"
         className="toolbar-btn"
         disabled={links.length === 0}
+        title={
+          links.length === 0
+            ? 'Compile or Run first to download LLVM IR, assembly, and other artifacts'
+            : 'Download compiler artifacts from the last job'
+        }
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}

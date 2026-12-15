@@ -179,7 +179,8 @@ export function ExecutionPanel({
         return { text: 'Source changed since last execution — results may be stale.', tone: 'warn' as const };
       case 'empty_stdout':
         return {
-          text: 'Execution completed. No standard output produced.',
+          text:
+            'The program completed without producing standard output. Check the program exit code for its return status.',
           tone: 'ok' as const,
         };
       case 'completed':
@@ -449,8 +450,8 @@ export function ExecutionPanel({
                     ) : (
                       <div className="text-muted">
                         {resultLang === 'c17'
-                          ? '(no standard output)'
-                          : '(no standard output — C Minor has no I/O builtins; use the program exit code)'}
+                          ? 'No standard output. Use the program exit code for the return status.'
+                          : 'No standard output — C Minor has no I/O builtins; results are returned via the program exit code.'}
                       </div>
                     )}
                   </div>
@@ -483,8 +484,12 @@ export function ExecutionPanel({
           <div className="text-[10px] uppercase tracking-[0.12em] text-[color:var(--err)] font-semibold mb-2">
             Compilation diagnostics
           </div>
+          <p className="text-[11px] text-muted mb-2">
+            Full list is also in the Diagnostics panel below. A non-zero program exit code is not automatically a
+            compile failure.
+          </p>
           <ul className="space-y-1.5 font-mono text-xs">
-            {result.diagnostics.map((d, i) => (
+            {result.diagnostics.slice(0, 6).map((d, i) => (
               <li key={i}>
                 <span className="text-[color:var(--err)]">{d.severity}</span> [{d.category}]{' '}
                 {d.line != null ? `${d.line}:${d.column}: ` : ''}

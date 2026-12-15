@@ -289,4 +289,79 @@ body {
     font-size: 0.65rem;
     color: var(--muted);
   }
+
+  .stage-panel-head {
+    @apply px-3 py-2.5 flex items-start justify-between gap-3 shrink-0;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, var(--surface-2), var(--surface));
+  }
+
+  .data-table {
+    @apply w-full text-xs font-mono;
+  }
+  .data-table thead {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: color-mix(in srgb, var(--surface) 94%, transparent);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+  .data-table th {
+    @apply p-2.5 font-medium text-muted whitespace-nowrap;
+  }
+  .data-table td {
+    @apply p-2.5 align-top;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  }
+  .data-table tbody tr {
+    transition: background 120ms ease;
+  }
+  .data-table tbody tr:hover {
+    background: var(--accent-soft);
+  }
+  .data-table tbody tr[data-clickable='true'] {
+    cursor: pointer;
+  }
+
+  .code-scroll {
+    @apply flex-1 overflow-auto p-3 text-xs font-mono whitespace-pre leading-relaxed;
+    tab-size: 2;
+  }
+
+  .legend-dot {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 999px;
+    display: inline-block;
+  }
+
+  .toolbar-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+  }
+  .toolbar-divider {
+    width: 1px;
+    height: 1.25rem;
+    background: var(--border);
+    margin: 0 0.25rem;
+  }
+}
+
+/* High-contrast caret — Monaco's default 1px line is easy to lose. */
+.monaco-editor .cursor {
+  width: 2px !important;
+  border-radius: 1px;
+}
+.monaco-editor.vs .cursor {
+  background-color: #0b1524 !important;
+  border-color: #0b1524 !important;
+}
+.monaco-editor.vs-dark .cursor,
+.monaco-editor.hc-black .cursor {
+  background-color: #ffffff !important;
+  border-color: #ffffff !important;
 }

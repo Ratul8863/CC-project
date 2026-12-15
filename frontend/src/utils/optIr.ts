@@ -1,6 +1,9 @@
 /** Helpers for the Extended C optimiser output (`cminorcc --lang=c17 --dump-opt-ir`). */
 
-export const CMINOR_NO_OPT_MESSAGE = 'Optimization is not part of the C Minor SRS baseline.';
+export const CMINOR_NO_OPT_MESSAGE = 'Optimization is not enabled in C Minor mode.';
+
+export const CMINOR_NO_OPT_DETAIL =
+  'The C Minor SRS does not require Student IR optimization. Switch to Extended C (C17) mode to explore the optional optimizer preview.';
 
 /** Drop the `# ...` statistics header; the IR text itself is returned unchanged. */
 export function stripOptHeader(text: string): string {

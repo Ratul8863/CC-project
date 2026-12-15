@@ -1,83 +1,139 @@
 import type { CompileResult } from '../../types/compiler';
-import { CMINOR_NO_OPT_MESSAGE, passLabel, shrinkPercent, stripOptHeader } from '../../utils/optIr';
+import { CopyButton, DownloadButton, StageEmpty, StagePanel } from '../../components/StagePanel';
+import {
+  CMINOR_NO_OPT_DETAIL,
+  CMINOR_NO_OPT_MESSAGE,
+  passLabel,
+  shrinkPercent,
+  stripOptHeader,
+} from '../../utils/optIr';
+import { OPT_PASS_HELP, WORKSPACE_TABS } from '../compiler/stageMeta';
 
 interface Props {
   lang: 'cminor' | 'c17';
   studentIr: CompileResult['studentIr'];
   optimizedIr: CompileResult['optimizedIr'];
+  onSwitchToC17?: () => void;
 }
 
-/** Before/after view of the Extended C student IR optimiser (`--dump-opt-ir`). */
-export function OptimizedIrViewer({ lang, studentIr, optimizedIr }: Props) {
+/** Before/after view of the Extended C student IR optimiser dump (`--dump-opt-ir`). */
+export function OptimizedIrViewer({ lang, studentIr, optimizedIr, onSwitchToC17 }: Props) {
+  const meta = WORKSPACE_TABS.find((t) => t.id === 'opt')!;
+
   if (lang !== 'c17') {
     return (
-      <div className="h-full grid place-items-center text-sm text-muted p-4 text-center">
-        <div>
-          <p>{CMINOR_NO_OPT_MESSAGE}</p>
-          <p className="text-xs mt-1">Switch to Extended C (C17) mode to see the student IR optimiser.</p>
-        </div>
-      </div>
+      <StagePanel title="Optimized IR" description={meta.description}>
+        <StageEmpty title={CMINOR_NO_OPT_MESSAGE}>
+          <p className="mb-3">{CMINOR_NO_OPT_DETAIL}</p>
+          {onSwitchToC17 ? (
+            <button type="button" className="toolbar-btn toolbar-btn-primary" onClick={onSwitchToC17}>
+              Switch to Extended C (C17)
+            </button>
+          ) : null}
+        </StageEmpty>
+      </StagePanel>
     );
   }
+
   if (!optimizedIr) {
     return (
-      <div className="h-full grid place-items-center text-sm text-muted">
-        No optimized IR yet. Analyze or compile the program.
-      </div>
+      <StagePanel title="Optimized IR" description={meta.description}>
+        <StageEmpty title="No optimized IR yet">
+          Press <span className="text-accent font-medium">Analyze</span> or{' '}
+          <span className="text-accent font-medium">Compile</span> in Extended C mode to dump the optimizer preview.
+        </StageEmpty>
+      </StagePanel>
     );
   }
+
   if ('error' in optimizedIr) {
     return (
-      <div className="h-full p-3 text-xs">
-        <p className="font-semibold mb-1">The optimizer did not produce IR</p>
-        <pre className="whitespace-pre-wrap font-mono">{optimizedIr.error}</pre>
-      </div>
+      <StagePanel title="Optimized IR" description={meta.description}>
+        <div className="p-4 text-xs space-y-2">
+          <p className="font-semibold text-ink">The optimizer did not produce IR</p>
+          <pre className="code-scroll !flex-none max-h-80 border border-line rounded-lg bg-[var(--editor)]">
+            {optimizedIr.error}
+          </pre>
+        </div>
+      </StagePanel>
     );
   }
+
   const { stats } = optimizedIr;
   const pct = shrinkPercent(stats.instructionsBefore, stats.instructionsAfter);
   const after = stripOptHeader(optimizedIr.text);
+
   return (
-    <div className="h-full flex flex-col">
-      <div className="px-3 py-2 border-b border-line text-xs flex flex-wrap gap-x-3 gap-y-1 items-center">
-        <span className="font-semibold">
-          Instructions: {stats.instructionsBefore ?? '?'} → {stats.instructionsAfter ?? '?'}
+    <StagePanel
+      title="Optimized IR"
+      description={meta.description}
+      summary={
+        <span className="text-[10px] font-mono text-muted">
+          {stats.instructionsBefore ?? '?'} → {stats.instructionsAfter ?? '?'}
           {pct !== null ? ` (−${pct}%)` : ''}
         </span>
-        {stats.iterations !== null && <span className="text-muted">fixpoint rounds: {stats.iterations}</span>}
-        <button
-          type="button"
-          className="ml-auto border border-line px-2 py-0.5 hover:bg-canvas"
-          onClick={() => navigator.clipboard.writeText(after)}
+      }
+      actions={
+        <>
+          <CopyButton text={after} label="Copy optimized" />
+          <DownloadButton text={after} filename="optimized.ir.txt" label="Download" />
+        </>
+      }
+      details={
+        <>
+          <p>
+            This panel shows a <strong className="text-ink font-medium">preview</strong> from{' '}
+            <code className="font-mono">--dump-opt-ir</code>. Compile and Run in the Studio still use the unoptimized
+            Student IR path — they do not pass <code className="font-mono">--opt</code>.
+          </p>
+          <p>Instruction counts measure IR size change, not measured runtime speedup.</p>
+          <ul className="mt-1 space-y-0.5">
+            {stats.passes.map((p) => (
+              <li key={p.name}>
+                <span className="text-accent font-mono">{passLabel(p.name)}</span>
+                <span className="text-muted">
+                  {' '}
+                  ({p.count}) — {OPT_PASS_HELP[p.name] || 'Student IR optimizer pass.'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      }
+    >
+      <div className="h-full min-h-0 flex flex-col">
+        <ul
+          className="px-3 py-1.5 border-b border-line text-[11px] flex flex-wrap gap-1.5 shrink-0"
+          aria-label="Pass statistics"
         >
-          Copy optimized IR
-        </button>
-      </div>
-      <ul className="px-3 py-1.5 border-b border-line text-[11px] flex flex-wrap gap-1.5" aria-label="Pass statistics">
-        {stats.passes.map((p) => (
-          <li
-            key={p.name}
-            className={`border border-line px-1.5 py-0.5 ${p.count > 0 ? 'font-semibold' : 'text-muted'}`}
-            title={p.name}
-          >
-            {passLabel(p.name)}: {p.count}
-          </li>
-        ))}
-      </ul>
-      <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2">
-        <div className="min-h-0 flex flex-col md:border-r border-line">
-          <div className="px-3 py-1 text-[11px] uppercase tracking-wide text-muted border-b border-line">
-            Before (Student IR)
+          {stats.passes.map((p) => (
+            <li
+              key={p.name}
+              className={`border border-line rounded-md px-1.5 py-0.5 ${p.count > 0 ? 'font-semibold text-ink' : 'text-muted'}`}
+              title={OPT_PASS_HELP[p.name] || p.name}
+            >
+              {passLabel(p.name)}: {p.count}
+            </li>
+          ))}
+          {stats.iterations !== null ? (
+            <li className="text-muted self-center ml-auto font-mono">Fixpoint rounds: {stats.iterations}</li>
+          ) : null}
+        </ul>
+        <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2">
+          <div className="min-h-0 flex flex-col md:border-r border-line">
+            <div className="px-3 py-1.5 text-[11px] text-muted border-b border-line shrink-0">
+              Before — Student IR
+            </div>
+            <pre className="code-scroll">{studentIr?.text ?? ''}</pre>
           </div>
-          <pre className="flex-1 overflow-auto p-3 text-xs font-mono whitespace-pre">{studentIr?.text ?? ''}</pre>
-        </div>
-        <div className="min-h-0 flex flex-col">
-          <div className="px-3 py-1 text-[11px] uppercase tracking-wide text-muted border-b border-line">
-            After (--opt)
+          <div className="min-h-0 flex flex-col">
+            <div className="px-3 py-1.5 text-[11px] text-muted border-b border-line shrink-0">
+              After — optimizer dump (preview)
+            </div>
+            <pre className="code-scroll">{after}</pre>
           </div>
-          <pre className="flex-1 overflow-auto p-3 text-xs font-mono whitespace-pre">{after}</pre>
         </div>
       </div>
-    </div>
+    </StagePanel>
   );
 }

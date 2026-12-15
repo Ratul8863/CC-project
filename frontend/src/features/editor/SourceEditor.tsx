@@ -1,4 +1,4 @@
-import Editor, { OnMount } from '@monaco-editor/react';
+import Editor, { type BeforeMount, type OnMount } from '@monaco-editor/react';
 import { useEffect, useRef } from 'react';
 import type { Diagnostic } from '../../types/compiler';
 import { registerCMinor } from '../../utils/cminorLanguage';
@@ -25,11 +25,15 @@ function defineThemes(monaco: typeof import('monaco-editor')) {
       'editor.background': '#0a1018',
       'editor.foreground': '#e8eef7',
       'editorLineNumber.foreground': '#4a5d73',
-      'editorLineNumber.activeForeground': '#3db4d4',
+      'editorLineNumber.activeForeground': '#5ec8e3',
       'editor.selectionBackground': '#1e3a4a',
-      'editor.lineHighlightBackground': '#121a27',
-      'editorCursor.foreground': '#3db4d4',
+      'editor.inactiveSelectionBackground': '#152833',
+      'editor.lineHighlightBackground': '#152033',
+      'editor.lineHighlightBorder': '#2b4a5e',
+      'editorCursor.foreground': '#ffffff',
+      'editorCursor.background': '#0a1018',
       'editorIndentGuide.background': '#1e2a3b',
+      'editorIndentGuide.activeBackground': '#3db4d4',
       'editorGutter.background': '#0a1018',
     },
   });
@@ -48,10 +52,16 @@ function defineThemes(monaco: typeof import('monaco-editor')) {
       'editor.foreground': '#0b1524',
       'editorLineNumber.foreground': '#8b9bb0',
       'editorLineNumber.activeForeground': '#0e6e8c',
-      'editor.selectionBackground': '#d7eef5',
-      'editor.lineHighlightBackground': '#f0f6fa',
-      'editorCursor.foreground': '#0e6e8c',
-      'editorGutter.background': '#fbfdff',
+      'editor.selectionBackground': '#b9e0ec',
+      'editor.inactiveSelectionBackground': '#d7eef5',
+      'editor.lineHighlightBackground': '#e4f1f7',
+      'editor.lineHighlightBorder': '#0e6e8c55',
+      // Near-black caret — teal was too easy to lose on the pale line highlight.
+      'editorCursor.foreground': '#0b1524',
+      'editorCursor.background': '#fbfdff',
+      'editorIndentGuide.background': '#c9d4e2',
+      'editorIndentGuide.activeBackground': '#0e6e8c',
+      'editorGutter.background': '#f4f7fb',
     },
   });
 }
@@ -85,12 +95,24 @@ export function SourceEditor({
   runRef.current = onRun;
   saveRef.current = onSave;
 
+  const monacoTheme = theme === 'dark' ? 'cminor-dark' : 'cminor-light';
+
+  const beforeMount: BeforeMount = (monaco) => {
+    registerCMinor(monaco);
+    defineThemes(monaco);
+  };
+
   const onMount: OnMount = (editor, monaco) => {
     editorRef.current = editor;
     monacoRef.current = monaco;
-    registerCMinor(monaco);
     defineThemes(monaco);
-    monaco.editor.setTheme(theme === 'dark' ? 'cminor-dark' : 'cminor-light');
+    monaco.editor.setTheme(monacoTheme);
+    editor.updateOptions({
+      cursorWidth: 2,
+      cursorBlinking: 'blink',
+      cursorStyle: 'line',
+      renderLineHighlight: 'all',
+    });
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => runRef.current?.());
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => saveRef.current?.());
     onReady?.({
@@ -110,9 +132,17 @@ export function SourceEditor({
 
   useEffect(() => {
     const monaco = monacoRef.current;
+    const editor = editorRef.current;
     if (!monaco) return;
-    monaco.editor.setTheme(theme === 'dark' ? 'cminor-dark' : 'cminor-light');
-  }, [theme]);
+    defineThemes(monaco);
+    monaco.editor.setTheme(monacoTheme);
+    editor?.updateOptions({
+      cursorWidth: 2,
+      cursorBlinking: 'blink',
+      cursorStyle: 'line',
+      renderLineHighlight: 'all',
+    });
+  }, [monacoTheme]);
 
   useEffect(() => {
     const monaco = monacoRef.current;
@@ -144,9 +174,10 @@ export function SourceEditor({
     <Editor
       height="100%"
       language="c"
-      theme={theme === 'dark' ? 'cminor-dark' : 'cminor-light'}
+      theme={monacoTheme}
       value={value}
       onChange={(v) => onChange(v ?? '')}
+      beforeMount={beforeMount}
       onMount={onMount}
       options={{
         fontFamily: 'JetBrains Mono, Consolas, monospace',
@@ -159,8 +190,10 @@ export function SourceEditor({
         tabSize: 2,
         wordWrap: 'on',
         padding: { top: 12, bottom: 12 },
-        renderLineHighlight: 'line',
-        cursorBlinking: 'smooth',
+        renderLineHighlight: 'all',
+        cursorStyle: 'line',
+        cursorWidth: 2,
+        cursorBlinking: 'blink',
         smoothScrolling: true,
         bracketPairColorization: { enabled: true },
       }}

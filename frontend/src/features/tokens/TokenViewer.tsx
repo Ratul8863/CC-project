@@ -1,5 +1,9 @@
 import { useMemo, useState } from 'react';
 import type { TokenRow } from '../../types/compiler';
+import { StageEmpty, StagePanel } from '../../components/StagePanel';
+import { WORKSPACE_TABS } from '../compiler/stageMeta';
+
+const meta = WORKSPACE_TABS.find((t) => t.id === 'tokens')!;
 
 export function TokenViewer({
   tokens,
@@ -18,71 +22,89 @@ export function TokenViewer({
     return hay.includes(q.toLowerCase());
   });
 
-  if (!tokens.length) {
-    return (
-      <div className="empty-state">
-        <div className="empty-state-card">
-          <div className="text-ink font-semibold mb-1">No tokens yet</div>
-          <div className="text-xs leading-relaxed">
-            Press <span className="text-accent font-medium">Analyze</span> to stream Flex scanner output into this table.
+  return (
+    <StagePanel
+      title="Tokens"
+      description={meta.description}
+      summary={
+        tokens.length ? (
+          <span className="text-[10px] font-mono text-muted">
+            {filtered.length}/{tokens.length}
+          </span>
+        ) : null
+      }
+      details={
+        <>
+          <p>
+            <strong className="text-ink font-medium">Token type</strong> is the category assigned by the lexer
+            (for example <code className="font-mono">KW_INT</code> or <code className="font-mono">IDENT</code>).
+          </p>
+          <p>
+            <strong className="text-ink font-medium">Source text (lexeme)</strong> is the exact characters from your
+            program. Click a row to jump to that location in the editor.
+          </p>
+          <p>Press Analyze to fill this table. Check only validates — it does not dump tokens.</p>
+        </>
+      }
+    >
+      {!tokens.length ? (
+        <StageEmpty title="No tokens yet">
+          Press <span className="text-accent font-medium">Analyze</span> to run lexical analysis and list every
+          token from your source.
+        </StageEmpty>
+      ) : (
+        <div className="h-full flex flex-col min-h-0">
+          <div className="flex flex-wrap gap-2 p-2 border-b border-line text-xs bg-surface shrink-0">
+            <input
+              className="select-field flex-1 min-w-[8rem]"
+              placeholder="Search token type or source text"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              aria-label="Search tokens"
+            />
+            <select
+              className="select-field"
+              value={kind}
+              onChange={(e) => setKind(e.target.value)}
+              aria-label="Filter by token type"
+            >
+              {kinds.map((k) => (
+                <option key={k} value={k}>
+                  {k === 'ALL' ? 'All token types' : k}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex-1 overflow-auto min-h-0">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th title="Position in the token stream">Index</th>
+                  <th title="Lexer category for this token">Token Type</th>
+                  <th title="Exact characters from the source (lexeme)">Source Text</th>
+                  <th>Line</th>
+                  <th>Column</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((t) => (
+                  <tr
+                    key={t.index}
+                    data-clickable={t.line != null ? 'true' : 'false'}
+                    onClick={() => t.line != null && onNavigate(t.line, t.column || 1)}
+                  >
+                    <td className="text-muted">{t.index}</td>
+                    <td className="text-accent">{t.kind}</td>
+                    <td>{t.lexeme || '∅'}</td>
+                    <td>{t.line ?? '—'}</td>
+                    <td>{t.column ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="h-full flex flex-col">
-      <div className="flex flex-wrap gap-2 p-2 border-b border-line text-xs bg-surface">
-        <input
-          className="border border-line bg-canvas rounded-md px-2.5 py-1.5 flex-1 min-w-[8rem]"
-          placeholder="Search tokens"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-        <select
-          className="border border-line bg-canvas rounded-md px-2 py-1.5"
-          value={kind}
-          onChange={(e) => setKind(e.target.value)}
-        >
-          {kinds.map((k) => (
-            <option key={k} value={k}>
-              {k}
-            </option>
-          ))}
-        </select>
-        <span className="text-muted self-center font-mono">
-          {filtered.length}/{tokens.length}
-        </span>
-      </div>
-      <div className="flex-1 overflow-auto">
-        <table className="w-full text-xs font-mono">
-          <thead className="sticky top-0 bg-surface/95 backdrop-blur border-b border-line text-left">
-            <tr>
-              <th className="p-2.5 font-medium text-muted">#</th>
-              <th className="p-2.5 font-medium text-muted">Kind</th>
-              <th className="p-2.5 font-medium text-muted">Lexeme</th>
-              <th className="p-2.5 font-medium text-muted">Line</th>
-              <th className="p-2.5 font-medium text-muted">Col</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.map((t) => (
-              <tr
-                key={t.index}
-                className="border-b border-line/70 hover:bg-[var(--accent-soft)] cursor-pointer transition"
-                onClick={() => t.line != null && onNavigate(t.line, t.column || 1)}
-              >
-                <td className="p-2.5 text-muted">{t.index}</td>
-                <td className="p-2.5 text-accent">{t.kind}</td>
-                <td className="p-2.5">{t.lexeme || '∅'}</td>
-                <td className="p-2.5">{t.line ?? '—'}</td>
-                <td className="p-2.5">{t.column ?? '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+      )}
+    </StagePanel>
   );
 }

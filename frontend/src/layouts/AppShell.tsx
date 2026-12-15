@@ -51,7 +51,7 @@ export function AppShell({
                 C Minor Compiler Studio
               </span>
               <span className="hidden sm:block text-[11px] text-muted mt-1 leading-none truncate">
-                Interactive compiler construction environment
+                Educational compiler pipeline explorer
               </span>
             </span>
           </Link>

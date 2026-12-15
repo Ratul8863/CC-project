@@ -18,6 +18,7 @@ import { api, type ExampleItem } from '../services/api';
 import type { CompileResult } from '../types/compiler';
 import { SourceEditor, type EditorHandle } from '../features/editor/SourceEditor';
 import { PipelineBar } from '../features/compiler/PipelineBar';
+import { TOOLBAR_TITLES, WORKSPACE_TABS, type WorkspaceTab } from '../features/compiler/stageMeta';
 import { TokenViewer } from '../features/tokens/TokenViewer';
 import { SymbolViewer } from '../features/symbols/SymbolViewer';
 import { IrViewer } from '../features/ir/IrViewer';
@@ -46,12 +47,12 @@ import { STDIN_MAX_BYTES } from '../features/execution/ExecutionPanel';
 // Graph views pull in @xyflow/react; load them only when their tab is opened.
 const AstViewer = lazy(() => import('../features/ast/AstViewer').then((m) => ({ default: m.AstViewer })));
 const CfgViewer = lazy(() => import('../features/cfg/CfgViewer').then((m) => ({ default: m.CfgViewer })));
-const viewFallback = <div className="p-4 text-xs opacity-60">Loading view…</div>;
+const viewFallback = <div className="p-4 text-xs text-muted">Loading view…</div>;
 
 const DRAFT_KEY = 'cminor-studio-draft';
 const STDIN_KEY = 'cminor-studio-stdin';
 
-type Tab = 'tokens' | 'ast' | 'symbols' | 'ir' | 'opt' | 'cfg' | 'llvm' | 'asm' | 'exec';
+type Tab = WorkspaceTab;
 type MobilePane = 'editor' | 'output';
 
 export function WorkspacePage() {
@@ -208,17 +209,7 @@ export function WorkspacePage() {
     );
 
   const capsFields = (capsQ.data as { capabilities?: { fields?: Record<string, string> } })?.capabilities?.fields;
-  const tabs = [
-    ['tokens', 'Tokens'],
-    ['ast', 'AST'],
-    ['symbols', 'Symbols'],
-    ['ir', 'Student IR'],
-    ['opt', 'Optimized IR'],
-    ['cfg', 'CFG'],
-    ['llvm', 'LLVM IR'],
-    ['asm', 'Assembly'],
-    ['exec', 'Execution'],
-  ] as const;
+  const targetLabel = result?.target || capsFields?.target || 'x86_64-pc-linux-gnu';
 
   const editorPanel = (
     <section key="editor" className="ide-panel h-full">
@@ -249,15 +240,18 @@ export function WorkspacePage() {
   const outputPanel = (
     <section key="output" className="ide-panel h-full">
       <div className="ide-panel-head !py-1.5">
-        <div className="flex gap-1 overflow-x-auto w-full pr-1">
-          {tabs.map(([id, label]) => (
+        <div className="flex gap-1 overflow-x-auto w-full pr-1" role="tablist" aria-label="Compiler stages">
+          {WORKSPACE_TABS.map((t) => (
             <button
-              key={id}
+              key={t.id}
               type="button"
-              className={`tab-chip ${tab === id ? 'tab-chip-active' : ''}`}
-              onClick={() => setTab(id)}
+              role="tab"
+              aria-selected={tab === t.id}
+              className={`tab-chip ${tab === t.id ? 'tab-chip-active' : ''}`}
+              title={t.description}
+              onClick={() => setTab(t.id)}
             >
-              {label}
+              {t.label}
             </button>
           ))}
         </div>
@@ -280,6 +274,11 @@ export function WorkspacePage() {
             lang={isLangMode(result?.lang) && !isStale ? result.lang : lang}
             studentIr={isStale ? null : result?.studentIr || null}
             optimizedIr={isStale ? null : result?.optimizedIr || null}
+            onSwitchToC17={() => {
+              setLang('c17');
+              setResult(null);
+              setCompiledSource(null);
+            }}
           />
         )}
         {tab === 'cfg' && (
@@ -288,13 +287,42 @@ export function WorkspacePage() {
           </Suspense>
         )}
         {tab === 'llvm' && (
-          <CodeArtifactViewer title="LLVM IR" code={isStale ? null : result?.llvmIr} filename="output.ll" />
+          <CodeArtifactViewer
+            title="LLVM IR"
+            description="Our compiler translates Student IR into LLVM Intermediate Representation, which the LLVM backend uses to generate native assembly."
+            details={
+              <>
+                <p>
+                  <strong className="text-ink font-medium">Student IR → LLVM IR</strong> lowering is student-developed
+                  logic in this project.
+                </p>
+                <p>Press Compile or Run to produce LLVM IR. Analyze alone stops after Student IR.</p>
+              </>
+            }
+            code={isStale ? null : result?.llvmIr}
+            filename="output.ll"
+            emptyHint="Press Compile or Run to lower Student IR into LLVM IR."
+          />
         )}
         {tab === 'asm' && (
           <CodeArtifactViewer
-            title="x86-64 Assembly"
+            title="Assembly"
+            description="Processor-specific assembly instructions generated from LLVM IR using the LLVM llc backend."
+            details={
+              <>
+                <p>
+                  Target: <span className="font-mono text-ink">{targetLabel}</span>
+                </p>
+                <p>
+                  <strong className="text-ink font-medium">LLVM IR → Assembly</strong> uses external LLVM{' '}
+                  <code className="font-mono">llc</code>. Assembling and linking use the approved host toolchain
+                  (GCC).
+                </p>
+              </>
+            }
             code={isStale ? null : result?.assembly}
             filename="output.s"
+            emptyHint="Press Compile or Run to generate assembly with LLVM llc."
           />
         )}
         {tab === 'exec' && (
@@ -319,135 +347,171 @@ export function WorkspacePage() {
       <div className="px-2 sm:px-3 pt-2 sm:pt-3">
         <div className="rounded-[var(--radius)] border border-line bg-surface/95 shadow-panel p-2 sm:p-2.5 space-y-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              className="toolbar-btn"
-              onClick={() => {
-                setSource(DEFAULT_SOURCES[lang]);
-                setFilename(filenameForLang('untitled', lang));
-                setStdin(DEFAULT_STDIN[lang]);
-                setResult(null);
-                setCompiledSource(null);
-              }}
-            >
-              <FilePlus size={14} />
-              <span className="hidden sm:inline">New</span>
-            </button>
-            <button type="button" className="toolbar-btn" onClick={() => fileRef.current?.click()}>
-              <FolderOpen size={14} />
-              <span className="hidden sm:inline">Open</span>
-            </button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".cm,.c,text/plain"
-              className="hidden"
-              onChange={(e) => e.target.files?.[0] && onOpenFile(e.target.files[0])}
-            />
-            <button type="button" className="toolbar-btn" onClick={downloadSource}>
-              <Save size={14} />
-              <span className="hidden sm:inline">Save</span>
-            </button>
-            <select
-              className="select-field max-w-[9rem] sm:max-w-[11rem]"
-              aria-label="Language mode"
-              title="Language mode"
-              value={lang}
-              onChange={(e) => {
-                if (isLangMode(e.target.value)) {
-                  setLang(e.target.value);
+            <div className="toolbar-group" role="group" aria-label="File">
+              <button
+                type="button"
+                className="toolbar-btn"
+                title={TOOLBAR_TITLES.new}
+                onClick={() => {
+                  setSource(DEFAULT_SOURCES[lang]);
+                  setFilename(filenameForLang('untitled', lang));
+                  setStdin(DEFAULT_STDIN[lang]);
                   setResult(null);
                   setCompiledSource(null);
-                }
-              }}
-            >
-              <option value="cminor">{LANG_LABELS.cminor}</option>
-              <option value="c17">{LANG_LABELS.c17}</option>
-            </select>
-            <select
-              className="select-field max-w-[10rem] sm:max-w-[15rem]"
-              defaultValue=""
-              onChange={async (e) => {
-                const id = e.target.value;
-                e.target.value = '';
-                if (!id) return;
-                try {
-                  const ex = await api.example(id);
-                  const listed = examplesQ.data?.examples.find((x) => x.id === id);
-                  const exLang: LangMode = isLangMode(ex.example.lang)
-                    ? ex.example.lang
-                    : isLangMode(listed?.lang)
-                      ? listed.lang
-                      : 'cminor';
-                  setLangState(exLang);
-                  localStorage.setItem(LANG_STORAGE_KEY, exLang);
-                  setSource(ex.example.source);
-                  setFilename(filenameForLang(id, exLang));
-                  setStdin(ex.example.stdin ?? listed?.stdin ?? '');
-                  setResult(null);
-                  setCompiledSource(null);
-                } catch (err) {
-                  setError((err as Error).message || 'Could not load example');
-                }
-              }}
-            >
-              <option value="">Load example…</option>
-              {(['cminor', 'c17'] as const).map((g) =>
-                exampleGroups[g].length ? (
-                  <optgroup key={g} label={LANG_LABELS[g]}>
-                    {exampleGroups[g].map((ex) => (
-                      <option key={ex.id} value={ex.id}>
-                        {ex.title}
-                      </option>
-                    ))}
-                  </optgroup>
-                ) : null,
-              )}
-            </select>
-            <button
-              type="button"
-              className="toolbar-btn"
-              title="Re-indent the code (brace-based; never changes tokens)"
-              onClick={() => editorHandle.current?.format()}
-            >
-              <WandSparkles size={14} />
-              <span className="hidden md:inline">Format</span>
-            </button>
+                }}
+              >
+                <FilePlus size={14} />
+                <span className="hidden sm:inline">New</span>
+              </button>
+              <button
+                type="button"
+                className="toolbar-btn"
+                title={TOOLBAR_TITLES.open}
+                onClick={() => fileRef.current?.click()}
+              >
+                <FolderOpen size={14} />
+                <span className="hidden sm:inline">Open</span>
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".cm,.c,text/plain"
+                className="hidden"
+                onChange={(e) => e.target.files?.[0] && onOpenFile(e.target.files[0])}
+              />
+              <button type="button" className="toolbar-btn" title={TOOLBAR_TITLES.save} onClick={downloadSource}>
+                <Save size={14} />
+                <span className="hidden sm:inline">Save</span>
+              </button>
+            </div>
 
-            <div className="hidden sm:block w-px h-5 bg-line mx-1" />
+            <span className="toolbar-divider hidden sm:block" aria-hidden />
 
-            <button type="button" className="toolbar-btn" disabled={!!busy} onClick={() => runAction('check')}>
-              <CheckCircle2 size={14} />
-              <span className="hidden sm:inline">Check</span>
-            </button>
-            <button
-              type="button"
-              className="toolbar-btn toolbar-btn-primary"
-              disabled={!!busy}
-              onClick={() => runAction('analyze')}
-            >
-              <RefreshCw size={14} className={busy === 'analyze' ? 'animate-spin' : ''} />
-              Analyze
-            </button>
-            <button type="button" className="toolbar-btn" disabled={!!busy} onClick={() => runAction('compile')}>
-              <Hammer size={14} />
-              <span className="hidden sm:inline">Compile</span>
-            </button>
-            <button
-              type="button"
-              className="toolbar-btn toolbar-btn-run"
-              disabled={!!busy}
-              title="Compile and run (Ctrl+Enter)"
-              onClick={() => runAction('run')}
-            >
-              <Play size={14} />
-              Run
-            </button>
-            <button type="button" className="toolbar-btn" disabled={!busy} onClick={() => abortRef.current?.abort()}>
-              <Square size={14} />
-              <span className="hidden md:inline">Stop</span>
-            </button>
-            <ArtifactMenu links={buildArtifactLinks(result, api.artifactUrl)} />
+            <div className="toolbar-group" role="group" aria-label="Language and examples">
+              <select
+                className="select-field max-w-[9rem] sm:max-w-[11rem]"
+                aria-label="Language mode"
+                title={TOOLBAR_TITLES.lang}
+                value={lang}
+                onChange={(e) => {
+                  if (isLangMode(e.target.value)) {
+                    setLang(e.target.value);
+                    setResult(null);
+                    setCompiledSource(null);
+                  }
+                }}
+              >
+                <option value="cminor">{LANG_LABELS.cminor}</option>
+                <option value="c17">{LANG_LABELS.c17}</option>
+              </select>
+              <select
+                className="select-field max-w-[10rem] sm:max-w-[15rem]"
+                defaultValue=""
+                title={TOOLBAR_TITLES.example}
+                aria-label="Load example"
+                onChange={async (e) => {
+                  const id = e.target.value;
+                  e.target.value = '';
+                  if (!id) return;
+                  try {
+                    const ex = await api.example(id);
+                    const listed = examplesQ.data?.examples.find((x) => x.id === id);
+                    const exLang: LangMode = isLangMode(ex.example.lang)
+                      ? ex.example.lang
+                      : isLangMode(listed?.lang)
+                        ? listed.lang
+                        : 'cminor';
+                    setLangState(exLang);
+                    localStorage.setItem(LANG_STORAGE_KEY, exLang);
+                    setSource(ex.example.source);
+                    setFilename(filenameForLang(id, exLang));
+                    setStdin(ex.example.stdin ?? listed?.stdin ?? '');
+                    setResult(null);
+                    setCompiledSource(null);
+                  } catch (err) {
+                    setError((err as Error).message || 'Could not load example');
+                  }
+                }}
+              >
+                <option value="">Load example…</option>
+                {(['cminor', 'c17'] as const).map((g) =>
+                  exampleGroups[g].length ? (
+                    <optgroup key={g} label={LANG_LABELS[g]}>
+                      {exampleGroups[g].map((ex) => (
+                        <option key={ex.id} value={ex.id}>
+                          {ex.title}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : null,
+                )}
+              </select>
+              <button
+                type="button"
+                className="toolbar-btn"
+                title={TOOLBAR_TITLES.format}
+                onClick={() => editorHandle.current?.format()}
+              >
+                <WandSparkles size={14} />
+                <span className="hidden md:inline">Format</span>
+              </button>
+            </div>
+
+            <span className="toolbar-divider hidden sm:block" aria-hidden />
+
+            <div className="toolbar-group" role="group" aria-label="Compiler actions">
+              <button
+                type="button"
+                className="toolbar-btn"
+                disabled={!!busy}
+                title={TOOLBAR_TITLES.check}
+                onClick={() => runAction('check')}
+              >
+                <CheckCircle2 size={14} />
+                <span className="hidden sm:inline">Check</span>
+              </button>
+              <button
+                type="button"
+                className="toolbar-btn toolbar-btn-primary"
+                disabled={!!busy}
+                title={TOOLBAR_TITLES.analyze}
+                onClick={() => runAction('analyze')}
+              >
+                <RefreshCw size={14} className={busy === 'analyze' ? 'animate-spin' : ''} />
+                Analyze
+              </button>
+              <button
+                type="button"
+                className="toolbar-btn"
+                disabled={!!busy}
+                title={TOOLBAR_TITLES.compile}
+                onClick={() => runAction('compile')}
+              >
+                <Hammer size={14} />
+                <span className="hidden sm:inline">Compile</span>
+              </button>
+              <button
+                type="button"
+                className="toolbar-btn toolbar-btn-run"
+                disabled={!!busy}
+                title={TOOLBAR_TITLES.run}
+                onClick={() => runAction('run')}
+              >
+                <Play size={14} />
+                Run
+              </button>
+              <button
+                type="button"
+                className="toolbar-btn"
+                disabled={!busy}
+                title={TOOLBAR_TITLES.stop}
+                onClick={() => abortRef.current?.abort()}
+              >
+                <Square size={14} />
+                <span className="hidden md:inline">Stop</span>
+              </button>
+              <ArtifactMenu links={buildArtifactLinks(result, api.artifactUrl)} />
+            </div>
 
             <div className="ml-auto flex items-center gap-2 text-[11px]">
               {busy && (
@@ -457,7 +521,10 @@ export function WorkspacePage() {
                 </span>
               )}
               {isStale && (
-                <span className="status-pill bg-[var(--warn-soft)] text-[color:var(--warn)] border-transparent">
+                <span
+                  className="status-pill bg-[var(--warn-soft)] text-[color:var(--warn)] border-transparent"
+                  title="Source changed since the last compiler response. Re-run Analyze, Compile, or Run."
+                >
                   Stale results
                 </span>
               )}
@@ -595,9 +662,7 @@ export function WorkspacePage() {
       <footer className="footer-bar">
         <span className="text-accent font-semibold">{LANG_SHORT[isLangMode(result?.lang) ? result.lang : lang]}</span>
         <span className="hidden sm:inline">backend {capsFields?.backends || result?.backend || 'llvm'}</span>
-        <span className="hidden md:inline truncate">
-          {result?.target || capsFields?.target || 'x86_64-pc-linux-gnu'}
-        </span>
+          <span className="hidden md:inline truncate">{targetLabel}</span>
         <span>
           Ln {cursor.line}, Col {cursor.column}
         </span>
