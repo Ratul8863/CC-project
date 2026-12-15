@@ -4,6 +4,8 @@ Date: **2026-12-10**
 Compiler: `cminorcc` (C Minor, Flex+Bison+TAC→LLVM `llc`)  
 Verdict: **ACCEPTED**
 
+> **Note added 2026-12-15:** this report is a historical record of 2026-12-10 and is kept unchanged. Its **PASS=232** figures predate the suite growth. Current numbers: C Minor suite **275/275** (303 total in `tests/run_tests.py` including the C17 cases), C17 runner `tests/run_c17_tests.py` **65/65** (including the `--opt` reruns), SRS probe `scripts/srs_probe.py` **226/226**, C Minor goldens **180/180** byte-identical. Final numbers and their provenance: [final_report.md](final_report.md) and [test_results.md](test_results.md). Since this report the project also gained the opt-in Extended C mode (`--lang=c17`) with an optional optimizer, and the Studio executors `docker` and `remote` (see [deployment.md](deployment.md)).
+
 ## Observed suite results
 
 | Host | Build | Result |

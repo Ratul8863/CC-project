@@ -1,6 +1,15 @@
 # AI assistance disclosure
 
-This project was developed with assistance from the **Cursor** AI coding agent (Composer / Auto).
+This project was developed with assistance from AI coding agents. The git history records them in
+`Co-authored-by` commit trailers, and `scripts/srs_conformance_checks.py` (EXT-009) fails if a tool
+named there is missing from this file:
+
+- **Cursor** AI coding agent (Composer / Auto); trailer `Cursor`.
+- **Grok Build**, run through the Cursor agent on one commit; trailer `Grok Build`.
+- **Claude Code** (Anthropic CLI agent, model Claude Opus 5.5); trailer `Claude Opus 5.5`. Used from
+  2026-12-15 for the SRS Milestone 1 gap fixes, the optional Extended C mode (`--lang=c17`) and its
+  optimizer, the Studio Docker sandbox, one-command verification, golden outputs, documentation and
+  the automated SRS conformance checks.
 
 ## What AI helped with
 

@@ -282,6 +282,27 @@ static CType *stored_type(CType *t) {
 
 static bool is_typename(CTok *t);
 static CType *declspec(CTok **rest, CTok *t, VarAttr *attr);
+/* ---------- nesting guard ----------
+ * The parser is recursive descent; pathological nesting (thousands of '(' or
+ * '{') would otherwise exhaust the native stack. C17 5.2.4.1 only requires 63
+ * nested parenthesised expressions and 127 nested blocks; every '(' costs two
+ * levels here (assignment + cast), so a budget of 512 still allows ~250 nested
+ * parentheses or ~500 nested blocks, well above real programs. On overflow one
+ * LIMIT_ERROR is reported and the rest of the input is skipped, which
+ * guarantees termination. */
+#define C17_MAX_NESTING 512
+static int g_nesting;
+static bool g_nesting_reported;
+
+static CTok *nesting_overflow(CTok *t) {
+  if (!g_nesting_reported) {
+    c17_error_tok(t, DIAG_LIMIT_ERROR, "nesting of parentheses, blocks or declarators is too deep (parser limit reached)");
+    g_nesting_reported = true;
+  }
+  while (t->kind != CT_EOF) t = t->next;
+  return t;
+}
+
 static CType *declarator(CTok **rest, CTok *t, CType *ty);
 static CType *abstract_declarator(CTok **rest, CTok *t, CType *ty);
 static CType *typename_(CTok **rest, CTok *t);
@@ -547,7 +568,7 @@ static CType *pointers(CTok **rest, CTok *t, CType *ty) {
   return ty;
 }
 
-static CType *declarator(CTok **rest, CTok *t, CType *ty) {
+static CType *declarator_impl(CTok **rest, CTok *t, CType *ty) {
   ty = pointers(&t, t, ty);
   if (c17_equal(t, "(") && !is_typename(t->next) && !c17_equal(t->next, ")")) {
     CTok *start = t;
@@ -568,6 +589,18 @@ static CType *declarator(CTok **rest, CTok *t, CType *ty) {
   ty->name = name;
   ty->name_pos = pos;
   return ty;
+}
+
+static CType *declarator(CTok **rest, CTok *t, CType *ty) {
+  if (g_nesting >= C17_MAX_NESTING) {
+    CTok *end = nesting_overflow(t);
+    *rest = end;
+    return ty;
+  }
+  g_nesting++;
+  CType *r = declarator_impl(rest, t, ty);
+  g_nesting--;
+  return r;
 }
 
 static CType *abstract_declarator(CTok **rest, CTok *t, CType *ty) {
@@ -768,26 +801,61 @@ static CNode *init_list(CTok **rest, CTok *t) {
   CNode head = {0};
   CNode *cur = &head;
   int i = 0;
+  bool chained = false;
   while (!c17_equal(t, "}") && t->kind != CT_EOF) {
     if (i++ > 0) {
       t = skip(t, ",");
       if (c17_equal(t, "}")) break;
     }
-    int idx = -1;
-    CTok *member = NULL;
-    if (c17_equal(t, "[")) {
-      idx = (int)const_expr(&t, t->next);
-      t = skip(t, "]");
-      t = skip(t, "=");
-    } else if (c17_equal(t, ".") && t->next->kind == CT_IDENT) {
-      member = t->next;
-      t = skip(t->next->next, "=");
+    /* designation: a chain of "[const]" and ".member" (C17 6.7.9) */
+    enum { MAX_DESIG = 32 };
+    int d_idx[MAX_DESIG];
+    CTok *d_member[MAX_DESIG];
+    CTok *d_tok[MAX_DESIG];
+    int nd = 0;
+    while (nd < MAX_DESIG) {
+      if (c17_equal(t, "[")) {
+        d_tok[nd] = t;
+        d_member[nd] = NULL;
+        d_idx[nd] = (int)const_expr(&t, t->next);
+        t = skip(t, "]");
+      } else if (c17_equal(t, ".") && t->next->kind == CT_IDENT) {
+        d_tok[nd] = t;
+        d_member[nd] = t->next;
+        d_idx[nd] = -1;
+        t = t->next->next;
+      } else {
+        break;
+      }
+      nd++;
     }
+    if (nd > 0) t = skip(t, "=");
+    if (nd == 0 && chained) {
+      /* After ".a.b = v" the next positional initializer would continue
+         inside ".a"; that continuation is not modelled, so refuse it rather
+         than place the value in the wrong subobject. */
+      c17_error_tok(t, DIAG_UNSUPPORTED_FEATURE,
+                    "a positional initializer after a nested designator (such as '.a.b = ...') is not supported; "
+                    "designate this element explicitly");
+    }
+    chained = nd > 1;
     CNode *item = initializer(&t, t);
-    item->init_index = idx;
-    item->init_member = NULL;
-    if (member) {
-      item->label = member->text; /* member designator name; resolved by sema */
+    /* ".a[1].b = v" is the same as ".a = { [1] = { .b = v } }" for the
+       subobjects it names; earlier values of sibling subobjects are kept
+       because initializers are applied in order onto a zero-filled object. */
+    for (int k = nd - 1; k >= 0; k--) {
+      item->init_index = d_idx[k];
+      item->init_member = NULL;
+      item->label = d_member[k] ? d_member[k]->text : NULL; /* member designator name; resolved by sema */
+      if (k > 0) {
+        CNode *wrap = new_node(ND_INIT_LIST, d_tok[k]);
+        wrap->body = item;
+        item = wrap;
+      }
+    }
+    if (nd == 0) {
+      item->init_index = -1;
+      item->init_member = NULL;
     }
     cur = cur->next = item;
   }
@@ -963,12 +1031,12 @@ static CNode *declaration(CTok **rest, CTok *t, CType *basety, VarAttr *attr) {
       break;
     }
     if (i++ > 0) {
-      CTok *before = t;
-      t = skip(t, ",");
-      if (t == before) {
+      if (!c17_equal(t, ",")) {
+        c17_error_tok(t, DIAG_SYNTAX_ERROR, "expected ',' or ';' before '%s'", t->kind == CT_EOF ? "end of file" : t->text);
         *rest = sync_stmt(t);
         return head.next;
       }
+      t = t->next;
     }
     CType *ty = declarator(&t, t, basety);
     CTok *name = ty->name;
@@ -1106,7 +1174,7 @@ static CNode *compound_stmt(CTok **rest, CTok *t) {
   return node;
 }
 
-static CNode *stmt(CTok **rest, CTok *t) {
+static CNode *stmt_impl(CTok **rest, CTok *t) {
   if (c17_equal(t, "return")) {
     CNode *n = new_node(ND_RETURN, t);
     t = t->next;
@@ -1261,6 +1329,18 @@ static CNode *stmt(CTok **rest, CTok *t) {
   return n;
 }
 
+static CNode *stmt(CTok **rest, CTok *t) {
+  if (g_nesting >= C17_MAX_NESTING) {
+    CTok *end = nesting_overflow(t);
+    *rest = end;
+    return new_node(ND_BLOCK, end);
+  }
+  g_nesting++;
+  CNode *r = stmt_impl(rest, t);
+  g_nesting--;
+  return r;
+}
+
 /* ----------------------------------------------------------- expressions */
 
 static CNode *expr(CTok **rest, CTok *t) {
@@ -1273,7 +1353,7 @@ static CNode *expr(CTok **rest, CTok *t) {
   return node;
 }
 
-static CNode *assign(CTok **rest, CTok *t) {
+static CNode *assign_impl(CTok **rest, CTok *t) {
   CNode *node = conditional(&t, t);
   static const struct {
     const char *op;
@@ -1297,6 +1377,18 @@ static CNode *assign(CTok **rest, CTok *t) {
   }
   *rest = t;
   return node;
+}
+
+static CNode *assign(CTok **rest, CTok *t) {
+  if (g_nesting >= C17_MAX_NESTING) {
+    CTok *end = nesting_overflow(t);
+    *rest = end;
+    return new_num(0, end);
+  }
+  g_nesting++;
+  CNode *r = assign_impl(rest, t);
+  g_nesting--;
+  return r;
 }
 
 static CNode *logor(CTok **rest, CTok *t);
@@ -1372,7 +1464,7 @@ static CNode *binary_level(CTok **rest, CTok *t, int level) {
 
 static CNode *logor(CTok **rest, CTok *t) { return binary_level(rest, t, 0); }
 
-static CNode *cast(CTok **rest, CTok *t) {
+static CNode *cast_impl(CTok **rest, CTok *t) {
   if (c17_equal(t, "(") && is_typename(t->next)) {
     CTok *start = t;
     CType *ty = typename_(&t, t->next);
@@ -1388,6 +1480,18 @@ static CNode *cast(CTok **rest, CTok *t) {
     return n;
   }
   return unary(rest, t);
+}
+
+static CNode *cast(CTok **rest, CTok *t) {
+  if (g_nesting >= C17_MAX_NESTING) {
+    CTok *end = nesting_overflow(t);
+    *rest = end;
+    return new_num(0, end);
+  }
+  g_nesting++;
+  CNode *r = cast_impl(rest, t);
+  g_nesting--;
+  return r;
 }
 
 static CNode *postfix(CTok **rest, CTok *t);
@@ -1625,12 +1729,12 @@ static void global_declaration(CTok **rest, CTok *t, CType *basety, VarAttr *att
       return;
     }
     if (i++ > 0) {
-      CTok *before = t;
-      t = skip(t, ",");
-      if (t == before) {
+      if (!c17_equal(t, ",")) {
+        c17_error_tok(t, DIAG_SYNTAX_ERROR, "expected ',' or ';' before '%s'", t->kind == CT_EOF ? "end of file" : t->text);
         *rest = sync_top(t);
         return;
       }
+      t = t->next;
     }
     CType *ty = declarator(&t, t, basety);
     CTok *name = ty->name;
@@ -1706,6 +1810,8 @@ CProgram *c17_parse(CTok *tok) {
   g_current_fn = NULL;
   g_current_switch = NULL;
   g_unique = 0;
+  g_nesting = 0;
+  g_nesting_reported = false;
   g_deferred = NULL;
   g_deferred_tail = &g_deferred;
   g_symlinks = NULL;

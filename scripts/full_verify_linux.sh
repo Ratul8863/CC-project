@@ -62,7 +62,8 @@ elif [ "$C_FAIL" -eq 0 ]; then step suite_c17 PASS "PASS=$C_PASS FAIL=0"; else
   step suite_c17 FAIL "PASS=$C_PASS FAIL=$C_FAIL"; grep -E "^\s*FAIL c17_" /tmp/suite.log | head -20; fi
 
 # ---- 3. SRS probe
-python3 scripts/srs_probe.py >/tmp/probe.log 2>&1
+rm -f /tmp/exec_manifest.jsonl
+CM_EXEC_MANIFEST=/tmp/exec_manifest.jsonl python3 scripts/srs_probe.py >/tmp/probe.log 2>&1
 PRC=$?
 SUM=$(grep "^SUMMARY" /tmp/probe.log)
 if [ $PRC -eq 0 ]; then step srs_probe PASS "$SUM"; else step srs_probe FAIL "$SUM"; grep "^FAIL" /tmp/probe.log | head -10; fi
@@ -103,6 +104,26 @@ if [ $C17 -eq 1 ] && [ -f tests/run_c17_tests.py ]; then
 else
   step c17_tests SKIPPED "--lang=c17 not available in this build"
 fi
+
+# ---- 6b. C17 robustness corpus (malformed inputs: exit 1 + diagnostic, no crash/hang)
+if [ $C17 -eq 1 ] && [ -f tests/c17/run_robust.py ]; then
+  python3 tests/c17/run_robust.py >/tmp/c17robust.log 2>&1
+  RRC=$?
+  LAST=$(grep -E "ROBUST PASS=" /tmp/c17robust.log | tail -1)
+  if [ $RRC -eq 0 ]; then step c17_robust PASS "$LAST"; else step c17_robust FAIL "rc=$RRC $LAST"; grep -E "^FAIL" /tmp/c17robust.log | head -15; fi
+else
+  step c17_robust SKIPPED "--lang=c17 or tests/c17/run_robust.py not available"
+fi
+
+# ---- 7. SRS conformance checks (EXT-005, EXT-009, CM-SEM-007, CM-VER-001/005, CM-DEL-001/002/003/005)
+#         Runs last: uses this run's test ledger, demo outputs and srs_probe execution manifest.
+python3 scripts/srs_conformance_checks.py --probe-manifest /tmp/exec_manifest.jsonl \
+  --out outputs/verification/srs_conformance_results.txt >/tmp/conf.log 2>&1
+SCRC=$?
+SSUM=$(grep "^SUMMARY" /tmp/conf.log)
+if [ $SCRC -eq 0 ]; then step srs_conformance PASS "$SSUM"; else
+  step srs_conformance FAIL "$SSUM"; grep -E "^FAIL|^    fail" /tmp/conf.log | head -15; fi
+grep -E "^(PASS|FAIL) " /tmp/conf.log | sed 's/^/  conformance: /'
 
 echo "FULL_VERIFY_LINUX_FAILS=$FAILS"
 [ $FAILS -eq 0 ]

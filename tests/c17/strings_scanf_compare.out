@@ -1,0 +1,7 @@
+peek 7
+size 2
+pop 7
+unknown 'foo'
+pop 5
+empty
+final size 1

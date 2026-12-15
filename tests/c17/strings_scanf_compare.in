@@ -1,0 +1,11 @@
+push 5
+push 7
+peek
+size
+pop
+foo
+pop
+pop
+push 1
+quit
+push 9

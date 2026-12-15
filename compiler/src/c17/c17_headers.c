@@ -93,6 +93,9 @@ static const char H_STDLIB[] =
     "void qsort(void *base, size_t n, size_t size, int (*cmp)(const void *, const void *));\n"
     "void *bsearch(const void *key, const void *base, size_t n, size_t size, int (*cmp)(const void *, const void *));\n"
     "char *getenv(const char *name);\n"
+    "int atexit(void (*func)(void));\n_Noreturn void _Exit(int status);\n"
+    "unsigned long long strtoull(const char *restrict s, char **restrict end, int base);\n"
+    "float strtof(const char *restrict s, char **restrict end);\n"
     "#endif\n";
 
 static const char H_STRING[] =
@@ -135,6 +138,14 @@ static const char H_MATH[] =
     "double exp(double x);\ndouble log(double x);\ndouble log10(double x);\ndouble log2(double x);\n"
     "double hypot(double x, double y);\ndouble cbrt(double x);\n"
     "float sqrtf(float x);\nfloat powf(float x, float y);\nfloat fabsf(float x);\n"
+    "double sinh(double x);\ndouble cosh(double x);\ndouble tanh(double x);\n"
+    "double fmin(double x, double y);\ndouble fmax(double x, double y);\n"
+    "long lround(double x);\nlong long llround(double x);\ndouble modf(double x, double *ip);\n"
+    "double frexp(double x, int *e);\ndouble ldexp(double x, int e);\ndouble exp2(double x);\n"
+    "float floorf(float x);\nfloat ceilf(float x);\nfloat roundf(float x);\nfloat sinf(float x);\nfloat cosf(float x);\n"
+    "/* classification macros evaluate with the operand's own IEEE semantics */\n"
+    "#define isnan(x) ((x) != (x))\n#define isinf(x) (!isnan(x) && isnan((x) - (x)))\n"
+    "#define isfinite(x) (!isnan((x) - (x)))\n"
     "#endif\n";
 
 static const char H_ASSERT[] =

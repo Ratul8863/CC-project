@@ -1,0 +1,56 @@
+# Linux reference run: scripts/full_verify_linux.sh step srs_conformance in cminor-verify:alpine (docker --network none), 2026-12-15
+srs_conformance_checks: cminorcc=/tmp/w/cminorcc platform=linux
+PASS EXT-005 dynamic: 36/36 examples/*.cm -> llc spy: handed IR == --emit-backend-ir, argv == ['-O0', '-mtriple=x86_64-pc-linux-gnu', '-march=x86-64', '-filetype=asm'], .s == real llc output, branches/calls/returns already explicit in student IL
+    info: static: llc argv literals ['-O0', '-mtriple=', '-march=x86-64', '-filetype=asm', '-o']; process creation only in process.c; process_run only from backend.c
+    info: dynamic: 36/36 examples/*.cm -> llc spy: handed IR == --emit-backend-ir, argv == ['-O0', '-mtriple=x86_64-pc-linux-gnu', '-march=x86-64', '-filetype=asm'], .s == real llc output, branches/calls/returns already explicit in student IL
+PASS EXT-009 25 npm direct deps + 9 toolchain components licensed; generated files ['lex.yy.c', 'parser.tab.c', 'parser.tab.h'] disclosed
+    info: git history unavailable here: AI co-author trailer cross-check skipped
+    info: 25 npm direct deps + 9 toolchain components licensed; generated files ['lex.yy.c', 'parser.tab.c', 'parser.tab.h'] disclosed
+PASS CM-VER-005 negative cases: 36/36 nonzero exit with in-range path:line:col
+    info: oracle: clang -fsanitize=signed-integer-overflow,integer-divide-by-zero (trap), -Werror=uninitialized, -ftrivial-auto-var-init=pattern vs zero (exit must agree)
+    info: 44 scripts/srs_probe.py execution cases from exec_manifest.jsonl
+    info: execution cases checked: 81 -> {'OK': 81, 'UB': 0, 'DIVERGED': 0, 'NOT_C': 0}
+    info: negative cases: 36/36 nonzero exit with in-range path:line:col
+PASS CM-SEM-007 8 no-proof-needed programs accepted; 4 bounded-rule violations rejected with RETURN_ERROR; runtime-test UB freedom delegated to CM-VER-005
+    info: 8 no-proof-needed programs accepted; 4 bounded-rule violations rejected with RETURN_ERROR; runtime-test UB freedom delegated to CM-VER-005
+PASS CM-DEL-001 21 C sources, 36 example programs, dependency versions + download sources, README build/test/full_verify
+    info: documented versions match the installed reference image (Alpine 3.25.0)
+    info: 21 C sources, 36 example programs, dependency versions + download sources, README build/test/full_verify
+PASS CM-DEL-002 guide checked against live --help (17 flags), --capabilities, driver.h exit codes [0, 1, 2], SRS Appendix A (30 productions)
+    info: guide checked against live --help (17 flags), --capabilities, driver.h exit codes [0, 1, 2], SRS Appendix A (30 productions)
+PASS CM-DEL-003 9 required topics, 23 source files referenced, 60 file:function pointers resolve
+    info: 9 required topics, 23 source files referenced, 60 file:function pointers resolve
+PASS CM-DEL-005 test_results.md + test_ledger.json + traceability ledger + licenses/assistance + component walkthrough present
+    info: test_results.md + test_ledger.json + traceability ledger + licenses/assistance + component walkthrough present
+PASS CM-VER-001 98 SRS IDs (sha256-pinned to the PDF) == ledger compulsory rows; statuses {'VERIFIED': 96, 'TEAM_PENDING': 2}; test_ids resolved against test_ledger.json (472 tests)
+    info: 98 SRS IDs (sha256-pinned to the PDF) == ledger compulsory rows; statuses {'VERIFIED': 96, 'TEAM_PENDING': 2}; test_ids resolved against test_ledger.json (472 tests)
+SUMMARY srs_conformance PASS=9 FAIL=0
+
+# ---- Windows host run (MSYS2 UCRT64 tools, handwritten-fallback build; includes the git Co-authored-by cross-check) ----
+srs_conformance_checks: cminorcc=C:\lab\CC-project\cminorcc.exe platform=win32
+PASS EXT-005 dynamic: 36/36 examples/*.cm -> llc spy: handed IR == --emit-backend-ir, argv == ['-O0', '-mtriple=x86_64-w64-windows-gnu', '-march=x86-64', '-filetype=asm'], .s == real llc output, branches/calls/returns already explicit in student IL
+    info: static: llc argv literals ['-O0', '-mtriple=', '-march=x86-64', '-filetype=asm', '-o']; process creation only in process.c; process_run only from backend.c
+    info: dynamic: 36/36 examples/*.cm -> llc spy: handed IR == --emit-backend-ir, argv == ['-O0', '-mtriple=x86_64-w64-windows-gnu', '-march=x86-64', '-filetype=asm'], .s == real llc output, branches/calls/returns already explicit in student IL
+PASS EXT-009 25 npm direct deps + 9 toolchain components licensed; generated files ['lex.yy.c', 'parser.tab.c', 'parser.tab.h'] disclosed
+    info: git Co-authored-by tools checked against disclosure: ['Claude Opus 5.5', 'Cursor', 'Grok Build']
+    info: 25 npm direct deps + 9 toolchain components licensed; generated files ['lex.yy.c', 'parser.tab.c', 'parser.tab.h'] disclosed
+PASS CM-VER-005 negative cases: 36/36 nonzero exit with in-range path:line:col
+    info: oracle: clang.EXE -fsanitize=signed-integer-overflow,integer-divide-by-zero (trap), -Werror=uninitialized, -ftrivial-auto-var-init=pattern vs zero (exit must agree)
+    info: e2e_cg_long_identifiers not generated yet (run tests/run_tests.py on Linux first); not checked
+    info: srs_probe.py execution cases not included (pass --probe-manifest; full_verify_linux.sh does)
+    info: execution cases checked: 36 -> {'OK': 36, 'UB': 0, 'DIVERGED': 0, 'NOT_C': 0}
+    info: negative cases: 36/36 nonzero exit with in-range path:line:col
+PASS CM-SEM-007 8 no-proof-needed programs accepted; 4 bounded-rule violations rejected with RETURN_ERROR; runtime-test UB freedom delegated to CM-VER-005
+    info: 8 no-proof-needed programs accepted; 4 bounded-rule violations rejected with RETURN_ERROR; runtime-test UB freedom delegated to CM-VER-005
+PASS CM-DEL-001 21 C sources, 36 example programs, dependency versions + download sources, README build/test/full_verify
+    info: not in the Alpine reference image: installed-version cross-check skipped
+    info: 21 C sources, 36 example programs, dependency versions + download sources, README build/test/full_verify
+PASS CM-DEL-002 guide checked against live --help (17 flags), --capabilities, driver.h exit codes [0, 1, 2], SRS Appendix A (30 productions)
+    info: guide checked against live --help (17 flags), --capabilities, driver.h exit codes [0, 1, 2], SRS Appendix A (30 productions)
+PASS CM-DEL-003 9 required topics, 23 source files referenced, 60 file:function pointers resolve
+    info: 9 required topics, 23 source files referenced, 60 file:function pointers resolve
+PASS CM-DEL-005 test_results.md + test_ledger.json + traceability ledger + licenses/assistance + component walkthrough present
+    info: test_results.md + test_ledger.json + traceability ledger + licenses/assistance + component walkthrough present
+PASS CM-VER-001 98 SRS IDs (sha256-pinned to the PDF) == ledger compulsory rows; statuses {'VERIFIED': 96, 'TEAM_PENDING': 2}; test_ids resolved against test_ledger.json (275 tests)
+    info: 98 SRS IDs (sha256-pinned to the PDF) == ledger compulsory rows; statuses {'VERIFIED': 96, 'TEAM_PENDING': 2}; test_ids resolved against test_ledger.json (275 tests)
+SUMMARY srs_conformance PASS=9 FAIL=0

@@ -1,0 +1,6 @@
+0: digits=1 sum=0
+7: digits=1 sum=7
+-45: digits=2 sum=9
+1234567890123: digits=13 sum=51
+999: digits=3 sum=27
+5 cases

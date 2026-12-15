@@ -27,7 +27,21 @@ All JSON errors: `{ "ok": false, "error": { "code", "message" } }`.
 
 ## Result object (selected fields)
 
-`jobId`, `lang`, `sandbox` (`docker` | `local`), `sourceHash`, `status`, `durationMs`, `compilerExit`, `runtimeExit`, `timings`, `stages`, `tokens`, `ast`, `symbols`, `studentIr`, `cfg`, `llvmIr`, `assembly`, `diagnostics`, `artifacts`, `execution`, `languageNotes`.
+`jobId`, `lang`, `sandbox` (`docker` | `remote` | `local`), `sourceHash`, `status`, `durationMs`, `compilerExit`, `runtimeExit`, `timings`, `stages`, `tokens`, `ast`, `symbols`, `studentIr`, `cfg`, `optimizedIr`, `llvmIr`, `assembly`, `diagnostics`, `artifacts`, `execution`, `languageNotes`.
+
+### `optimizedIr` (Extended C only)
+
+For `lang: "c17"` jobs that reach the student IR stage (`analyze`, `compile`, `run`), the backend also runs `cminorcc --lang=c17 --dump-opt-ir` and stores the result here. The program that is compiled and run is still built **without** `--opt`; this field is for display (Studio "Optimized IR" tab).
+
+| Case | Value |
+|------|-------|
+| `lang: "cminor"` (or the IR stage was not reached) | `null` — C Minor has no optimizer |
+| C17, dump succeeded | `{ text, functions, instructions, stats }` |
+| C17, dump failed | `{ error }` — the compiler's stderr (or `"optimizer failed"`) |
+
+- `text`: raw `--dump-opt-ir` output, including the `#` statistics header.
+- `functions`, `instructions`: the same shapes as `studentIr.functions` / `studentIr.instructions` (parsed by `parseStudentIr`): functions carry `name`, `returnType`, `params`, `locals`, `text`; instructions carry the parsed fields plus `function` and `block`.
+- `stats`: `{ passes: [{ name, count }], instructionsBefore, instructionsAfter, iterations }`, parsed from the `# pass <name>: N`, `# instructions: A -> B` and `# iterations: N` header lines (`parseOptStats`). Missing lines leave `null` / an empty list.
 
 Stage status values: `pending` | `running` | `passed` | `failed` | `skipped`.
 
@@ -48,8 +62,8 @@ Measured wall times in ms when the stage actually ran: `frontendMs`, `llvmMs`, `
 | `durationMs` | Native run duration only |
 | `stdout` / `stderr` | Captured program streams, ≤ 64 KiB each (C Minor has no I/O builtins; usually empty) |
 | `stdinBytes` | Bytes of `stdin` supplied |
-| `sandbox` | `docker` (per-job container) or `local` |
-| `limits` | `{ timeoutMs, memoryMb, pids, cpus, network, readOnlyRoot, user }` applied to the run |
+| `sandbox` | `docker` (per-job container), `remote` (runner sidecar) or `local` |
+| `limits` | `{ timeoutMs, memoryMb, pids, cpus, network, readOnlyRoot, user }` applied to the run (`remote` has no `cpus`; `network: "internal (no egress)"`, `user: "per-job uid"`) |
 | `outcome` | `finished` \| `timeout` \| `cancelled` \| `spawn_error` \| `signaled` |
 
 ### Semantics
@@ -62,9 +76,18 @@ Measured wall times in ms when the stage actually ran: `frontendMs`, `llvmMs`, `
 
 ### Executor
 
-`CMINOR_EXECUTOR=auto` (default) uses the docker sandbox when the Docker daemon answers at
-startup, else `local`. See [security_model.md](security_model.md) for the container limits.
-Related settings: `CMINOR_RUNNER_IMAGE`, `SANDBOX_MEMORY_MB`, `SANDBOX_CPUS`,
+`CMINOR_EXECUTOR` selects `docker` (per-job container), `remote` (runner sidecar job agent at
+`CMINOR_RUNNER_URL`, default `http://runner:8080`; used by `docker-compose.yml`) or `local`.
+`auto` (default) uses the docker sandbox when the Docker daemon answers at startup, else `local`.
+See [security_model.md](security_model.md) for the limits and [deployment.md](deployment.md) for setup.
+
+`/api/health` and `/api/compiler/capabilities` report the executor as
+`executor: { kind, setting, image, runEnabled, limits, note }`: `kind` is `docker` | `remote` | `local`,
+`setting` is the raw `CMINOR_EXECUTOR` value (e.g. `auto`), `image` is the runner image for `docker`
+and `null` otherwise, `runEnabled` says whether `/run` may execute programs (requires `ALLOW_NATIVE_RUN`, default on;
+then always for `docker`/`remote`, and for `local` only with `ALLOW_UNSANDBOXED_RUN=1`), and `note` is a one-line description of the isolation.
+Related settings: `CMINOR_RUNNER_URL`, `RUNNER_MAX_JOB_BYTES`, `RUNNER_SLACK_MS`,
+`CMINOR_RUNNER_IMAGE`, `SANDBOX_MEMORY_MB`, `SANDBOX_CPUS`,
 `SANDBOX_PIDS`, `SANDBOX_TMPFS_MB`, `RUN_TIMEOUT_MS`, `MAX_STDIN_BYTES`,
 `RUN_MAX_OUTPUT_BYTES`, `ALLOW_UNSANDBOXED_RUN`.
 

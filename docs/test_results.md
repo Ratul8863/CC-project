@@ -82,3 +82,18 @@ Each corrected compulsory defect has an automated case in `test_srs_regressions(
 | (coverage added) all dumps byte-identical; student IR distinct from LLVM IL | CM-IR-004, CM-NFR-004 | `reg_dumps_deterministic`, `reg_student_ir_distinct` |
 
 `n_arr` and `n_bitand` now expect `UNSUPPORTED_FEATURE` (SRS B.5 / CM-LEX-004) instead of `SYNTAX_ERROR`/`LEXICAL_ERROR`.
+
+## SRS conformance checks (2026-12-15)
+
+`scripts/srs_conformance_checks.py`, step `srs_conformance` of `scripts/full_verify_linux.sh`, replaces
+the former inspection-only evidence for nine compulsory IDs. Linux reference image: **PASS=9 FAIL=0**
+(report: `outputs/verification/srs_conformance_results.txt`).
+
+| ID | What the check executes |
+|----|-------------------------|
+| EXT-005 | Static scan: `llc` is the only spawned tool and its argv is `-O0`/target/asm/output only. Dynamic: a test-only `llc` spy (`CMINOR_LLC`) for all 36 `examples/*.cm` shows the IR handed to `llc` is byte-identical to `--emit-backend-ir`, and the `.s` is unmodified `llc -O0` output |
+| EXT-009 | Every direct npm dependency and every toolchain component in use has a license row; generated Flex/Bison files and every AI tool in git `Co-authored-by` trailers are disclosed |
+| CM-SEM-007 | 8 programs that would need init/termination/UB proofs are accepted; 4 final-return violations are rejected with `RETURN_ERROR`; requires CM-VER-005 |
+| CM-VER-005 | Test-only clang oracle (UBSan traps, `-Werror=uninitialized`, pattern vs zero auto-init) on 81 execution cases (36 e2e + long-identifier case + 44 `srs_probe.py` runs): 0 UB, 0 divergent exits; self-test on planted overflow, divide-by-zero, `INT_MIN/-1` and uninitialized reads; 36/36 negatives exit nonzero with an in-range `path:line:col` |
+| CM-DEL-001/002/003/005 | Required docs and sections exist and match the live `--help`, `driver_parse_args`, `--capabilities`, `driver.h` exit codes, SRS Appendix A, installed tool versions, and resolvable `file:function` code pointers |
+| CM-VER-001 | 98 SRS IDs (pinned to the PDF SHA-256) each have one complete ledger row whose paths, function names and test_ids resolve to passing tests |

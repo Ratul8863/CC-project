@@ -524,13 +524,23 @@ typedef struct PPExpr {
   bool err;
 } PPExpr;
 
-static int64_t ppe_cond(PPExpr *e);
+/* C17 6.10.1p4: in #if every signed integer type acts as intmax_t and every
+   unsigned one as uintmax_t, and the usual arithmetic conversions apply, so
+   "-1 > 0u" is true. A value carries its signedness for that reason. */
+typedef struct PPVal {
+  uint64_t v;
+  bool u;
+} PPVal;
 
-static int64_t ppe_primary(PPExpr *e) {
+static PPVal ppv(int64_t v) { return (PPVal){(uint64_t)v, false}; }
+
+static PPVal ppe_cond(PPExpr *e);
+
+static PPVal ppe_primary(PPExpr *e) {
   CTok *t = e->t;
   if (c17_equal(t, "(")) {
     e->t = t->next;
-    int64_t v = ppe_cond(e);
+    PPVal v = ppe_cond(e);
     if (!c17_equal(e->t, ")")) {
       c17_error_tok(e->t, DIAG_SYNTAX_ERROR, "expected ')' in #if expression");
       e->err = true;
@@ -542,30 +552,30 @@ static int64_t ppe_primary(PPExpr *e) {
   if (t->kind == CT_PPNUM || t->kind == CT_NUM) {
     if (t->kind == CT_PPNUM) {
       c17_convert_tokens(t);
-      t->next = t->next; /* keep */
     }
     if (t->ty && ty_is_flonum(t->ty)) {
       c17_error_tok(t, DIAG_SYNTAX_ERROR, "floating constant in #if expression");
       e->err = true;
     }
     e->t = t->next;
-    return t->ival;
+    PPVal v = {(uint64_t)t->ival, t->ty && !t->is_char && t->ty->is_unsigned};
+    return v;
   }
   if (t->kind == CT_IDENT || t->kind == CT_KEYWORD) {
     e->t = t->next; /* identifiers remaining after expansion are 0 */
-    return 0;
+    return ppv(0);
   }
   c17_error_tok(t, DIAG_SYNTAX_ERROR, "invalid token '%s' in #if expression", t->kind == CT_EOF ? "end of line" : t->text);
   e->err = true;
   e->t = t->kind == CT_EOF ? t : t->next;
-  return 0;
+  return ppv(0);
 }
 
-static int64_t ppe_unary(PPExpr *e) {
+static PPVal ppe_unary(PPExpr *e) {
   if (c17_equal(e->t, "+")) { e->t = e->t->next; return ppe_unary(e); }
-  if (c17_equal(e->t, "-")) { e->t = e->t->next; return -ppe_unary(e); }
-  if (c17_equal(e->t, "!")) { e->t = e->t->next; return !ppe_unary(e); }
-  if (c17_equal(e->t, "~")) { e->t = e->t->next; return ~ppe_unary(e); }
+  if (c17_equal(e->t, "-")) { e->t = e->t->next; PPVal x = ppe_unary(e); x.v = 0 - x.v; return x; }
+  if (c17_equal(e->t, "!")) { e->t = e->t->next; PPVal x = ppe_unary(e); return ppv(x.v == 0); }
+  if (c17_equal(e->t, "~")) { e->t = e->t->next; PPVal x = ppe_unary(e); x.v = ~x.v; return x; }
   return ppe_primary(e);
 }
 
@@ -581,55 +591,65 @@ static int prec_of(CTok *t) {
   return 0;
 }
 
-static int64_t ppe_binary(PPExpr *e, int min_prec) {
-  int64_t lhs = ppe_unary(e);
+static PPVal ppe_binary(PPExpr *e, int min_prec) {
+  PPVal lhs = ppe_unary(e);
   for (;;) {
     CTok *op = e->t;
     int prec = prec_of(op);
     if (prec == 0 || prec < min_prec) return lhs;
     e->t = op->next;
-    int64_t rhs = ppe_binary(e, prec + 1);
+    PPVal rhs = ppe_binary(e, prec + 1);
     const char *s = op->text;
-    if (!strcmp(s, "*")) lhs *= rhs;
+    bool u = lhs.u || rhs.u; /* usual arithmetic conversions */
+    uint64_t a = lhs.v, b = rhs.v;
+    int64_t sa = (int64_t)a, sb = (int64_t)b;
+    if (!strcmp(s, "<<")) { lhs.v = a << (b & 63); continue; }
+    if (!strcmp(s, ">>")) { lhs.v = lhs.u ? a >> (b & 63) : (uint64_t)(sa >> (b & 63)); continue; }
+    if (!strcmp(s, "&&")) { lhs = ppv(a && b); continue; }
+    if (!strcmp(s, "||")) { lhs = ppv(a || b); continue; }
+    if (!strcmp(s, "<")) { lhs = ppv(u ? a < b : sa < sb); continue; }
+    if (!strcmp(s, "<=")) { lhs = ppv(u ? a <= b : sa <= sb); continue; }
+    if (!strcmp(s, ">")) { lhs = ppv(u ? a > b : sa > sb); continue; }
+    if (!strcmp(s, ">=")) { lhs = ppv(u ? a >= b : sa >= sb); continue; }
+    if (!strcmp(s, "==")) { lhs = ppv(a == b); continue; }
+    if (!strcmp(s, "!=")) { lhs = ppv(a != b); continue; }
+    lhs.u = u;
+    if (!strcmp(s, "*")) lhs.v = a * b;
     else if (!strcmp(s, "/") || !strcmp(s, "%")) {
-      if (rhs == 0) {
+      if (b == 0) {
         c17_error_tok(op, DIAG_SYNTAX_ERROR, "division by zero in #if expression");
         e->err = true;
-        lhs = 0;
+        lhs.v = 0;
+      } else if (u) {
+        lhs.v = !strcmp(s, "/") ? a / b : a % b;
+      } else if (sb == -1) {
+        lhs.v = !strcmp(s, "/") ? 0 - a : 0; /* avoid INT64_MIN / -1 trapping on the host */
       } else {
-        lhs = !strcmp(s, "/") ? lhs / rhs : lhs % rhs;
+        lhs.v = (uint64_t)(!strcmp(s, "/") ? sa / sb : sa % sb);
       }
-    } else if (!strcmp(s, "+")) lhs += rhs;
-    else if (!strcmp(s, "-")) lhs -= rhs;
-    else if (!strcmp(s, "<<")) lhs = (int64_t)((uint64_t)lhs << (rhs & 63));
-    else if (!strcmp(s, ">>")) lhs >>= (rhs & 63);
-    else if (!strcmp(s, "<")) lhs = lhs < rhs;
-    else if (!strcmp(s, "<=")) lhs = lhs <= rhs;
-    else if (!strcmp(s, ">")) lhs = lhs > rhs;
-    else if (!strcmp(s, ">=")) lhs = lhs >= rhs;
-    else if (!strcmp(s, "==")) lhs = lhs == rhs;
-    else if (!strcmp(s, "!=")) lhs = lhs != rhs;
-    else if (!strcmp(s, "&")) lhs &= rhs;
-    else if (!strcmp(s, "^")) lhs ^= rhs;
-    else if (!strcmp(s, "|")) lhs |= rhs;
-    else if (!strcmp(s, "&&")) lhs = lhs && rhs;
-    else if (!strcmp(s, "||")) lhs = lhs || rhs;
+    } else if (!strcmp(s, "+")) lhs.v = a + b;
+    else if (!strcmp(s, "-")) lhs.v = a - b;
+    else if (!strcmp(s, "&")) lhs.v = a & b;
+    else if (!strcmp(s, "^")) lhs.v = a ^ b;
+    else if (!strcmp(s, "|")) lhs.v = a | b;
   }
 }
 
-static int64_t ppe_cond(PPExpr *e) {
-  int64_t c = ppe_binary(e, 1);
+static PPVal ppe_cond(PPExpr *e) {
+  PPVal c = ppe_binary(e, 1);
   if (c17_equal(e->t, "?")) {
     e->t = e->t->next;
-    int64_t a = ppe_cond(e);
+    PPVal a = ppe_cond(e);
     if (!c17_equal(e->t, ":")) {
       c17_error_tok(e->t, DIAG_SYNTAX_ERROR, "expected ':' in #if expression");
       e->err = true;
-      return 0;
+      return ppv(0);
     }
     e->t = e->t->next;
-    int64_t b = ppe_cond(e);
-    return c ? a : b;
+    PPVal b = ppe_cond(e);
+    PPVal r = c.v ? a : b;
+    r.u = a.u || b.u;
+    return r;
   }
   return c;
 }
@@ -685,11 +705,11 @@ static int64_t eval_const_expr(CTok **rest, CTok *t) {
     }
   }
   PPExpr e = {expr, false};
-  int64_t v = ppe_cond(&e);
+  PPVal v = ppe_cond(&e);
   if (!e.err && e.t->kind != CT_EOF) {
     c17_error_tok(e.t, DIAG_SYNTAX_ERROR, "extra tokens in #if expression");
   }
-  return v;
+  return v.v != 0;
 }
 
 static CondIncl *push_cond(CTok *t, bool included) {
@@ -739,6 +759,28 @@ static bool once_seen(const char *file) {
   return false;
 }
 
+/* where each bundled header was first included from (for diagnostics) */
+static struct { const char *file; const CTok *site; } g_incl_sites[64];
+static int g_incl_site_count;
+
+static bool include_site_known(const char *file) {
+  for (int i = 0; i < g_incl_site_count; i++) {
+    if (strcmp(g_incl_sites[i].file, file) == 0) return true;
+  }
+  return false;
+}
+
+static const CTok *include_site(const char *file) {
+  for (int i = 0; i < g_incl_site_count; i++) {
+    if (strcmp(g_incl_sites[i].file, file) == 0) {
+      const CTok *s = g_incl_sites[i].site;
+      /* a header included from another header: walk up to the user's file */
+      return s->from_main ? s : include_site(s->file);
+    }
+  }
+  return NULL;
+}
+
 static CTok *include_header(CTok *t, const char *name, CTok *rest) {
   const char *text = c17_builtin_header(name);
   if (!text) {
@@ -756,6 +798,11 @@ static CTok *include_header(CTok *t, const char *name, CTok *rest) {
     c17_error_tok(t, DIAG_LIMIT_ERROR, "#include nested too deeply");
     g_include_depth--;
     return rest;
+  }
+  if (g_incl_site_count < 64 && !include_site_known(file)) {
+    g_incl_sites[g_incl_site_count].file = file;
+    g_incl_sites[g_incl_site_count].site = t;
+    g_incl_site_count++;
   }
   CTok *tok = c17_tokenize(file, text, false);
   g_include_depth--;
@@ -794,6 +841,33 @@ static CTok *read_include(CTok **rest, CTok *t, CTok *hash) {
 }
 
 /* --------------------------------------------------------------- driver */
+
+/* #line digit-sequence (C17 6.10.4): the next source line gets that number.
+   Renumbering the remaining tokens of the same file makes __LINE__ and the
+   diagnostics follow it. The '#line N "file"' form is not supported. */
+static CTok *read_line_directive(CTok *t) {
+  CTok *num = t->next;
+  CTok *rest = skip_line(num);
+  bool ok = !num->at_bol && num->kind == CT_PPNUM && num->len > 0 && num->len <= 10;
+  for (int i = 0; ok && i < num->len; i++) ok = num->text[i] >= '0' && num->text[i] <= '9';
+  long long n = ok ? strtoll(num->text, NULL, 10) : 0;
+  if (!ok || n < 1 || n > 2147483647) {
+    c17_error_tok(t, DIAG_SYNTAX_ERROR, "#line requires a line number between 1 and 2147483647");
+    return rest;
+  }
+  if (!num->next->at_bol && num->next->kind != CT_EOF) {
+    c17_error_tok(num->next, DIAG_UNSUPPORTED_PREPROCESSING_DIRECTIVE,
+                  "#line with a file name is not supported; only '#line <number>' is");
+    return rest;
+  }
+  long long delta = n - (t->line + 1);
+  for (CTok *x = rest; x && x->kind != CT_EOF; x = x->next) {
+    if (x->file != t->file) continue;
+    long long l = x->line + delta;
+    x->line = l > 2147483647LL ? 2147483647 : (int)l;
+  }
+  return rest;
+}
 
 static CTok *preprocess2(CTok *t) {
   CTok head = {0};
@@ -893,10 +967,12 @@ static CTok *preprocess2(CTok *t) {
     }
     if (c17_equal(t, "error")) {
       CTok *rest;
-      char *msg = join_tokens(t->next, NULL);
+      /* the message is the rest of this line only (copy_line stops at the newline) */
       CTok *line = copy_line(&rest, t->next);
-      (void)line;
-      c17_error_tok(hash, DIAG_UNSUPPORTED_PREPROCESSING_DIRECTIVE, "#error %s", msg);
+      char *msg = join_tokens(line, NULL);
+      /* an #error inside a bundled header is reported at the user's #include */
+      const CTok *where = hash->from_main ? hash : include_site(hash->file);
+      c17_error_tok(where ? where : hash, DIAG_UNSUPPORTED_PREPROCESSING_DIRECTIVE, "#error %s", msg);
       t = rest;
       continue;
     }
@@ -913,7 +989,7 @@ static CTok *preprocess2(CTok *t) {
       continue;
     }
     if (c17_equal(t, "line")) {
-      t = skip_line(t->next);
+      t = read_line_directive(t);
       continue;
     }
     c17_error_tok(t, DIAG_UNSUPPORTED_PREPROCESSING_DIRECTIVE, "invalid preprocessing directive #%s", t->text);
@@ -927,6 +1003,7 @@ static void init_macros(void) {
   g_macros = NULL;
   g_cond = NULL;
   g_include_depth = 0;
+  g_incl_site_count = 0;
   free(g_once_files);
   g_once_files = NULL;
   g_once_count = 0;

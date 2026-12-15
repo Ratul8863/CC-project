@@ -1,0 +1,1 @@
+pp_error_in_header.c:2:1: error [UNSUPPORTED_PREPROCESSING_DIRECTIVE]: #error "<stdarg.h>
